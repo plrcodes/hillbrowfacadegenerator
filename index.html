@@ -4,155 +4,688 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hillbrow Facade Generator</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.1/p5.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
+        /* =====================================================================
+           STATIC SELF-CONTAINED STYLES (ZERO EXTERNAL DEPENDENCIES)
+           ===================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
         }
-        /* Keep canvas crisp and cleanly framed */
-        #canvas-container canvas {
-            border: 2px solid #334155;
+
+        :root {
+            --bg-page: #0f172a;
+            --bg-surface: rgba(30, 41, 59, 0.9);
+            --bg-surface-solid: #1e293b;
+            --bg-inset: rgba(15, 23, 42, 0.65);
+            --border-subtle: #334155;
+            --border-strong: #475569;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-indigo: #4f46e5;
+            --accent-indigo-hover: #6366f1;
+            --accent-indigo-soft: #a5b4fc;
+            --accent-sky: #0284c7;
+            --accent-amber: #d97706;
+            --accent-emerald: #34d399;
+            --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            line-height: 1.5;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                padding: 2rem;
+            }
+        }
+
+        /* Layout Containers */
+        .main-container {
+            width: 100%;
+            max-width: 56rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: max-width 0.25s ease;
+        }
+
+        .main-container.is-streetscape {
+            max-width: 72rem;
+        }
+
+        .page-header {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .page-title {
+            font-size: 1.875rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: #ffffff;
+            margin-bottom: 0.5rem;
+        }
+
+        @media (min-width: 640px) {
+            .page-title {
+                font-size: 2.25rem;
+            }
+        }
+
+        .page-subtitle {
+            color: var(--text-muted);
+            font-size: 0.9375rem;
+            max-width: 36rem;
+            margin: 0 auto;
+        }
+
+        /* Toolbar & Pill Toggles */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .pill-group {
+            display: inline-flex;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 9999px;
+            padding: 0.25rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.25);
+        }
+
+        .pill-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 600;
+            padding: 0.4rem 0.95rem;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .pill-btn:hover {
+            color: #ffffff;
+        }
+
+        .pill-btn.active-indigo {
+            background-color: var(--accent-indigo);
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        }
+
+        .pill-btn.active-sky {
+            background-color: var(--accent-sky);
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        }
+
+        .pill-btn.active-amber {
+            background-color: var(--accent-amber);
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Workspace */
+        .workspace {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+        }
+
+        @media (min-width: 1024px) {
+            .workspace.single-layout {
+                flex-direction: row;
+                align-items: flex-start;
+            }
+        }
+
+        .canvas-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+
+        @media (min-width: 1024px) {
+            .workspace.single-layout .canvas-column {
+                width: auto;
+            }
+        }
+
+        .canvas-frame {
+            background: rgba(30, 41, 59, 0.55);
+            padding: 0.5rem;
+            border-radius: 0.75rem;
+            max-width: 100%;
+        }
+
+        #facadeCanvas {
+            border: 2px solid var(--border-subtle);
             border-radius: 0.5rem;
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.35), 0 8px 10px -6px rgba(0, 0, 0, 0.25);
             display: block;
             max-width: 100%;
             height: auto !important;
         }
+
+        /* Floor Slider Control */
+        .slider-card {
+            width: 100%;
+            max-width: 20rem;
+            margin-top: 1.25rem;
+            background: rgba(30, 41, 59, 0.82);
+            border: 1px solid var(--border-subtle);
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .slider-label {
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .slider-badge {
+            font-size: 0.875rem;
+            font-weight: 700;
+            color: var(--accent-indigo-soft);
+            background: var(--bg-page);
+            padding: 0.125rem 0.625rem;
+            border-radius: 0.375rem;
+        }
+
+        .slider-input {
+            width: 100%;
+            accent-color: #6366f1;
+            cursor: pointer;
+        }
+
+        /* Action Buttons */
+        .action-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-top: 1.25rem;
+        }
+
+        .btn {
+            font-family: inherit;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            border-radius: 9999px;
+            padding: 0.625rem 1.5rem;
+            cursor: pointer;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.25);
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-primary {
+            background-color: var(--accent-indigo);
+            color: #ffffff;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-indigo-hover);
+        }
+
+        .btn-secondary {
+            background-color: #334155;
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            padding: 0.625rem 1.25rem;
+        }
+
+        .btn-secondary:hover {
+            background-color: #475569;
+        }
+
+        .btn-icon {
+            background-color: var(--bg-surface-solid);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            width: 2.5rem;
+            height: 2.5rem;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        .btn-icon:hover {
+            background-color: #334155;
+        }
+
+        .status-msg {
+            font-size: 0.75rem;
+            color: var(--accent-emerald);
+            margin-top: 0.75rem;
+            min-height: 1.125rem;
+        }
+
+        /* Architectural Description Panel */
+        .brief-panel {
+            width: 100%;
+            max-width: 28rem;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        @media (min-width: 1024px) {
+            .workspace.single-layout .brief-panel {
+                max-width: 24rem;
+            }
+        }
+
+        .brief-panel.is-streetscape {
+            max-width: 64rem;
+        }
+
+        .brief-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .brief-title {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .seed-pill {
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            color: var(--accent-indigo-soft);
+            background: var(--bg-page);
+            padding: 0.25rem 0.625rem;
+            border-radius: 0.375rem;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .brief-sections {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .brief-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #818cf8;
+            margin-bottom: 0.25rem;
+        }
+
+        .brief-sections strong {
+            color: #ffffff;
+        }
+
+        .street-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+
+        @media (min-width: 640px) {
+            .street-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .street-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .street-card {
+            background: var(--bg-inset);
+            border: 1px solid rgba(51, 65, 85, 0.85);
+            border-radius: 0.5rem;
+            padding: 0.875rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .street-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .street-card-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #818cf8;
+        }
+
+        .street-card-seed {
+            font-size: 0.7rem;
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+            background: var(--bg-surface-solid);
+            padding: 0.125rem 0.45rem;
+            border-radius: 0.25rem;
+            border: 1px solid var(--border-subtle);
+        }
+
+        .street-card-heading {
+            font-size: 0.875rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .street-card-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        .street-card-footer {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 0.625rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid #1e293b;
+        }
+
+        /* Help Modal */
+        .hidden {
+            display: none !important;
+        }
+
+        .modal-root {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.82);
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-card {
+            position: relative;
+            z-index: 10;
+            background: var(--bg-surface-solid);
+            border: 1px solid var(--border-subtle);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            max-width: 48rem;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        @media (min-width: 640px) {
+            .modal-card {
+                padding: 2rem;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .modal-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+        }
+
+        .modal-close-x {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.5rem;
+            line-height: 1;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+        }
+
+        .modal-close-x:hover {
+            color: #ffffff;
+            background: #334155;
+        }
+
+        .modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .modal-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+        }
+
+        @media (min-width: 768px) {
+            .modal-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .rule-box {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(51, 65, 85, 0.65);
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+
+        .rule-box h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--accent-indigo-soft);
+            margin-bottom: 0.5rem;
+        }
+
+        .rule-box ul {
+            padding-left: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .rule-box ul ul {
+            margin-top: 0.35rem;
+        }
+
+        .rule-box strong {
+            color: #ffffff;
+        }
+
+        .modal-version {
+            font-size: 0.75rem;
+            color: #64748b;
+            text-align: right;
+        }
+
+        .modal-footer {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: flex-end;
+        }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-6 sm:p-8">
-
-    <main class="w-full max-w-4xl flex flex-col items-center">
-        <header class="text-center mb-6">
-            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">Hillbrow Facade Generator</h1>
-            <p class="text-slate-400 text-sm sm:text-base max-w-xl">
-                Procedural modernist apartment elevations built on a shape grammar. Adjust floor height live or generate a new building.
+<body>
+    <main id="mainContainer" class="main-container">
+        <header class="page-header">
+            <h1 class="page-title">Hillbrow Facade Generator</h1>
+            <p class="page-subtitle">
+                Procedural modernist apartment elevations built on a shape grammar. Switch between single blocks and a 4-building streetscape across Highveld lighting moods.
             </p>
         </header>
 
-        <!-- Main Workspace: Canvas + Controls & Architectural Brief -->
-        <div class="w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-8">
-            
-            <!-- Left Column: Canvas & Controls -->
-            <div class="flex flex-col items-center">
-                <div id="canvas-container" class="bg-slate-800/50 p-2 rounded-xl"></div>
-
-                <!-- Floor Count Slider (updates current building without regenerating) -->
-                <div class="w-full max-w-xs mt-5 bg-slate-800/80 border border-slate-700 rounded-xl px-4 py-3">
-                    <div class="flex justify-between items-center mb-2">
-                        <label for="floorsSlider" class="text-sm font-medium text-slate-300">Number of Floors</label>
-                        <span id="floorValue" class="text-sm font-bold text-indigo-400 bg-slate-900 px-2.5 py-0.5 rounded-md">8</span>
-                    </div>
-                    <input
-                        type="range"
-                        id="floorsSlider"
-                        min="4"
-                        max="10"
-                        value="8"
-                        class="w-full accent-indigo-500 cursor-pointer"
-                    >
-                </div>
-
-                <!-- Action Buttons -->
-                <div class="flex flex-wrap items-center justify-center gap-3 mt-5">
-                    <button
-                        id="generateButton"
-                        class="bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold py-2.5 px-6 rounded-full shadow-lg transition cursor-pointer"
-                    >
-                        Generate Facade
-                    </button>
-                    <button
-                        id="exportButton"
-                        class="bg-slate-700 hover:bg-slate-600 active:scale-95 text-slate-100 font-semibold py-2.5 px-5 rounded-full shadow-lg border border-slate-600 transition cursor-pointer"
-                    >
-                        Export PNG
-                    </button>
-                    <button
-                        id="helpButton"
-                        aria-label="Open Grammar Rules"
-                        title="View Shape Grammar Rules"
-                        class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-bold w-10 h-10 rounded-full shadow-lg border border-slate-600 transition flex items-center justify-center cursor-pointer"
-                    >
-                        ?
-                    </button>
-                </div>
-                <p id="statusMessage" class="text-xs text-emerald-400 mt-3 h-4"></p>
+        <!-- Mode & Time-of-Day Toolbar -->
+        <div class="toolbar">
+            <div class="pill-group" role="group" aria-label="View Mode">
+                <button id="modeSingleBtn" class="pill-btn active-indigo">Single Facade</button>
+                <button id="modeStreetBtn" class="pill-btn">Streetscape (4)</button>
             </div>
 
-            <!-- Right Column: Architectural Description -->
-            <aside
-                id="description-container"
-                class="w-full max-w-md lg:max-w-sm bg-slate-800/90 border border-slate-700 rounded-xl p-6 shadow-xl hidden"
-            ></aside>
+            <div class="pill-group" role="group" aria-label="Time of Day">
+                <button data-time="day" class="pill-btn time-btn active-sky">Day</button>
+                <button data-time="sunset" class="pill-btn time-btn">Sunset</button>
+                <button data-time="night" class="pill-btn time-btn">Night</button>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div id="workspaceLayout" class="workspace single-layout">
+            <div class="canvas-column">
+                <div class="canvas-frame">
+                    <canvas id="facadeCanvas"></canvas>
+                </div>
+
+                <div class="slider-card">
+                    <div class="slider-header">
+                        <label id="floorsLabel" for="floorsSlider" class="slider-label">Number of Floors</label>
+                        <span id="floorValue" class="slider-badge">8</span>
+                    </div>
+                    <input type="range" id="floorsSlider" min="4" max="10" value="8" class="slider-input">
+                </div>
+
+                <div class="action-row">
+                    <button id="generateButton" class="btn btn-primary">Generate Facade</button>
+                    <button id="exportButton" class="btn btn-secondary">Export PNG</button>
+                    <button id="helpButton" class="btn btn-icon" aria-label="Open Grammar Rules" title="View Shape Grammar Rules">?</button>
+                </div>
+                <p id="statusMessage" class="status-msg"></p>
+            </div>
+
+            <aside id="description-container" class="brief-panel hidden"></aside>
         </div>
     </main>
 
     <!-- Help / Rules Modal -->
-    <div
-        id="helpModal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="helpModalTitle"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden"
-    >
-        <!-- Backdrop (click to close) -->
-        <div id="modalBackdrop" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm"></div>
+    <div id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle" class="modal-root hidden">
+        <div id="modalBackdrop" class="modal-backdrop"></div>
 
-        <!-- Modal Card -->
-        <div class="relative bg-slate-800 border border-slate-700 rounded-2xl p-6 sm:p-8 z-10 max-w-3xl w-full overflow-y-auto max-h-[90vh] shadow-2xl">
-            <div class="flex items-start justify-between gap-4 mb-4">
+        <div class="modal-card">
+            <div class="modal-header">
                 <div>
-                    <h2 id="helpModalTitle" class="text-2xl font-bold text-white">Hillbrow Facade Generator Rules</h2>
-                    <p class="text-slate-400 text-sm mt-1">A summary of the procedural shape grammar governing each elevation.</p>
+                    <h2 id="helpModalTitle" class="modal-title">Hillbrow Facade Generator Rules</h2>
+                    <p class="modal-subtitle">A summary of the procedural shape grammar governing each elevation.</p>
                 </div>
-                <button
-                    id="closeModalX"
-                    aria-label="Close modal"
-                    class="text-slate-400 hover:text-white text-2xl leading-none px-2 py-1 rounded-lg hover:bg-slate-700 transition cursor-pointer"
-                >
-                    &times;
-                </button>
+                <button id="closeModalX" class="modal-close-x" aria-label="Close modal">&times;</button>
             </div>
 
-            <div class="mt-6 space-y-6 text-sm sm:text-base text-slate-300">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <section class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/60">
-                        <h3 class="font-bold text-lg text-indigo-300 mb-2">Facade Structure</h3>
-                        <ul class="list-disc list-inside space-y-1.5">
-                            <li><strong class="text-white">Overall Width:</strong> Always 15 units wide (5 modules of 3 units).</li>
-                            <li><strong class="text-white">Ground Floor:</strong> Always 4 units high, separated by a transfer slab.</li>
-                            <li><strong class="text-white">Upper Floors:</strong> Always 3 units high each.</li>
-                            <li><strong class="text-white">Number of Floors:</strong> Adjustable from 4 to 10 without resetting the design.</li>
+            <div class="modal-body">
+                <div class="modal-grid">
+                    <section class="rule-box">
+                        <h3>Facade Structure</h3>
+                        <ul>
+                            <li><strong>Overall Width:</strong> Always 15 units wide (5 modules of 3 units).</li>
+                            <li><strong>Ground Floor:</strong> Always 4 units high, separated by a transfer slab.</li>
+                            <li><strong>Upper Floors:</strong> Always 3 units high each.</li>
+                            <li><strong>Number of Floors:</strong> Adjustable from 4 to 10 without resetting the design.</li>
                         </ul>
                     </section>
 
-                    <section class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/60">
-                        <h3 class="font-bold text-lg text-indigo-300 mb-2">Material Identity &amp; Ground Floor</h3>
-                        <ul class="list-disc list-inside space-y-1.5">
-                            <li><strong class="text-white">Vernacular Facebrick Guarantee:</strong> Every building commits to either a <em>facebrick-led</em> or <em>concrete-led</em> palette, while always retaining at least one facebrick element (ground podium/lobby, balustrades, walls, or penthouse).</li>
-                            <li><strong class="text-white">Ground Floor Variety:</strong> Street-level <em>storefronts</em> (with signage fascia &amp; optional awnings), shadowed <em>piloti</em> colonnades, ground-floor <em>brise-soleil</em> screens, or classic solid/windowed podium walls.</li>
+                    <section class="rule-box">
+                        <h3>Material Identity &amp; Ground Floor</h3>
+                        <ul>
+                            <li><strong>Vernacular Facebrick Guarantee:</strong> Every building commits to either a <em>facebrick-led</em> or <em>concrete-led</em> palette, while always retaining at least one facebrick element (ground podium/lobby, balustrades, walls, or penthouse).</li>
+                            <li><strong>Ground Floor Variety:</strong> Street-level <em>storefronts</em> (with signage fascia &amp; optional awnings), shadowed <em>piloti</em> colonnades, ground-floor <em>brise-soleil</em> screens, or classic solid/windowed podium walls.</li>
                         </ul>
                     </section>
                 </div>
 
-                <section class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/60">
-                    <h3 class="font-bold text-lg text-indigo-300 mb-2">Upper Floors Grammar &amp; Restraint</h3>
-                    <p class="text-slate-400 mb-3">A 5-module pattern is generated and repeated vertically across all upper stories.</p>
-                    <ul class="list-disc list-inside space-y-1.5">
-                        <li><strong class="text-white">Capped Bay Vocabulary:</strong> Each elevation uses at most 3 distinct module types across the 5 bays (or at most 2 residential bay types when paired with a stairwell and narrow-wing ribbon).</li>
-                        <li><strong class="text-white">Intentional Hero Features:</strong> Architectural features (aqua glass-block stairwell, off-white <em>brise-soleil</em>, or top-floor ribbon window) are chosen at the building level so facades never stack competing signature moves.</li>
-                        <li><strong class="text-white">Adjacency Constraints:</strong>
-                            <ul class="list-disc list-inside ml-5 mt-1 space-y-1 text-slate-300">
+                <section class="rule-box">
+                    <h3>Upper Floors Grammar &amp; Restraint</h3>
+                    <p style="color: #94a3b8; margin-bottom: 0.6rem;">A 5-module pattern is generated and repeated vertically across all upper stories.</p>
+                    <ul>
+                        <li><strong>Capped Bay Vocabulary:</strong> Each elevation uses at most 3 distinct module types across the 5 bays (or at most 2 residential bay types when paired with a stairwell and narrow-wing ribbon).</li>
+                        <li><strong>Intentional Hero Features:</strong> Architectural features (aqua glass-block stairwell, off-white <em>brise-soleil</em>, or top-floor ribbon window) are chosen at the building level so facades never stack competing signature moves.</li>
+                        <li><strong>Adjacency Constraints:</strong>
+                            <ul>
                                 <li>Blank walls cannot sit next to each other, and left/right edges cannot both be blank.</li>
                                 <li>Balconies cannot sit next to each other.</li>
                                 <li>At most two <em>brise-soleil</em> bays appear on a single facade.</li>
                             </ul>
                         </li>
-                        <li><strong class="text-white">Special Rules:</strong>
-                            <ul class="list-disc list-inside ml-5 mt-1 space-y-1 text-slate-300">
-                                <li><strong class="text-white">Speculative Budget Rule:</strong> At most two of <em>brise-soleil</em>, <em>aqua glass-block stairwell</em>, or <em>balconies</em> may appear on the same facade.</li>
+                        <li><strong>Special Rules:</strong>
+                            <ul>
+                                <li><strong>Speculative Budget Rule:</strong> At most two of <em>brise-soleil</em>, <em>aqua glass-block stairwell</em>, or <em>balconies</em> may appear on the same facade.</li>
                                 <li>At least one balcony is guaranteed per facade (unless a stairwell is paired with <em>brise-soleil</em>).</li>
                                 <li>A centered front door forces an asymmetrical upper-floor pattern.</li>
                             </ul>
@@ -160,48 +693,54 @@
                     </ul>
                 </section>
 
-                <section class="bg-slate-900/50 p-4 rounded-xl border border-slate-700/60">
-                    <h3 class="font-bold text-lg text-indigo-300 mb-2">Roof Logic</h3>
-                    <ul class="list-disc list-inside space-y-1.5">
-                        <li><strong class="text-white">Balustrade:</strong> A 1-unit-high parapet tied to the building's material scheme (facebrick, concrete, or lined white plaster), topped with a white handrail.</li>
-                        <li><strong class="text-white">Parapet Extensions:</strong> <em>Brise-soleil</em> bays, concrete staircase cores, and white-framed aqua glass-block stairwells rise uninterrupted to the top of the parapet above adjacent windows and balconies.</li>
-                        <li><strong class="text-white">Penthouse Block:</strong> 35% chance of a 1, 2, or 3-module rooftop structure rising behind the balustrade.</li>
+                <section class="rule-box">
+                    <h3>Roof Logic</h3>
+                    <ul>
+                        <li><strong>Balustrade:</strong> A 1-unit-high parapet tied to the building's material scheme (facebrick, concrete, or lined white plaster), topped with a white handrail.</li>
+                        <li><strong>Parapet Extensions:</strong> <em>Brise-soleil</em> bays, concrete staircase cores, and white-framed aqua glass-block stairwells rise uninterrupted to the top of the parapet above adjacent windows and balconies.</li>
+                        <li><strong>Penthouse Block:</strong> 35% chance of a 1, 2, or 3-module rooftop structure rising behind the balustrade.</li>
                     </ul>
                 </section>
 
-                <p class="text-xs text-slate-500 text-right">Hillbrow Modernist Edition v2.4.2</p>
+                <section class="rule-box">
+                    <h3>Streetscape &amp; Time of Day</h3>
+                    <ul>
+                        <li><strong>Streetscape Mode:</strong> Renders 4 independent Hillbrow blocks (2 per city block separated by a cross-street), each with its own unique seed and varying from 4 stories up to the slider's maximum.</li>
+                        <li><strong>Time of Day:</strong> Switch between crisp Highveld <em>Day</em>, warm golden-hour <em>Sunset</em>, and <em>Night</em> with deterministically lit apartment windows, glowing aqua stairwells, illuminated storefronts, and streetlamps.</li>
+                    </ul>
+                </section>
+
+                <p class="modal-version">Hillbrow Modernist Edition v2.6 · Zero-Dependency Static Build</p>
             </div>
 
-            <div class="mt-6 flex justify-end">
-                <button
-                    id="closeModal"
-                    class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 px-6 rounded-full shadow-lg transition cursor-pointer"
-                >
-                    Close
-                </button>
+            <div class="modal-footer">
+                <button id="closeModal" class="btn btn-primary">Close</button>
             </div>
         </div>
     </div>
 
     <script>
         /**
-         * Hillbrow Facade Generator (p5.js Instance Mode)
-         * Architecture:
-         *   1. `state` holds 100% of the building's procedural parameters (no randomness in draw()).
-         *   2. `randomizeState()` populates `state` using a seeded RNG and restrained shape grammar.
-         *   3. `p.draw()` is a pure renderer of `state`.
+         * Hillbrow Facade Generator — Pure Native HTML5 Canvas 2D Engine
+         * Zero external libraries: includes Mulberry32 seeded PRNG, hex color blending,
+         * restrained modernist shape grammar, and 2x HiDPI canvas rendering.
          */
-        function sketch(p) {
+        (() => {
             // --- Architecture & Dimension Constants ---
             const UNIT_SIZE = 25;
+            const DPR = 2; // Crisp 2x rendering & PNG export
             const FACADE_WIDTH_UNITS = 15;
             const PANEL_WIDTH_UNITS = 3;
             const NUM_PANELS = FACADE_WIDTH_UNITS / PANEL_WIDTH_UNITS; // 5 modules
             const GROUND_FLOOR_HEIGHT_UNITS = 4;
             const UPPER_FLOOR_HEIGHT_UNITS = 3;
-            // 1 unit balustrade + 3 units penthouse + 1 unit sky headroom (prevents clipping)
-            const ROOF_HEADROOM_UNITS = 5;
-            const CANVAS_WIDTH = FACADE_WIDTH_UNITS * UNIT_SIZE;
+            const ROOF_HEADROOM_UNITS = 5; // 1u balustrade + 3u penthouse + 1u sky margin
+            const PAVEMENT_HEIGHT_UNITS = 1.0;
+            const STREET_WIDTH_UNITS = 5;
+            const SIDE_MARGIN_UNITS = 1.5;
+
+            const SINGLE_CANVAS_WIDTH = FACADE_WIDTH_UNITS * UNIT_SIZE;
+            const STREET_CANVAS_WIDTH = (FACADE_WIDTH_UNITS * 4 + STREET_WIDTH_UNITS + SIDE_MARGIN_UNITS * 2) * UNIT_SIZE;
 
             // --- Rendering Proportion Constants ---
             const WINDOW_SIZE_RATIO = 0.6;
@@ -210,13 +749,14 @@
             const BALCONY_WINDOW_RATIO = 1.5;
             const BALUSTRADE_HEIGHT_RATIO = 1.0;
 
-            // --- Palettes & Human-Readable Color Dictionaries ---
+            // --- Material Palettes & Readable Names ---
             const PALETTES = {
                 concrete: ['#A0AEC0', '#EDF2F7'],
                 brick: ['#C05621', '#8B4513'],
                 ground: ['#EDF2F7', '#A0AEC0', '#4A5568', '#718096', '#E2E2D0', '#D2B48C'],
                 skirting: ['#CBD5E0', '#A0AEC0'],
-                awning: ['#9B2C2C', '#2C7A7B', '#2D3748', '#B7791F']
+                awning: ['#2C7A7B', '#9B2C2C', '#2B6CB0', '#B7791F', '#2F855A'],
+                balustrade: ['concrete', 'brick', 'white']
             };
 
             const COLOR_NAMES = {
@@ -230,151 +770,376 @@
                 '#D2B48C': 'light tan'
             };
 
-            // --- Centralized, Deterministic Building State ---
-            const state = {
-                seed: 0,
-                numFloors: 8,
-                doorModuleIndex: 2, // 0..4 across the 5 bays
-                doorWidthUnits: 1.5,
-                hasGroundWindows: false,
-                ground: {
-                    type: 'classic', // 'classic' | 'storefronts' | 'piloti' | 'brise-soleil'
-                    isBrick: false,
-                    hasAwning: false,
-                    awningColor: '#2C7A7B'
-                },
-                materials: {
-                    identity: 'brick-led', // 'brick-led' | 'concrete-led'
-                    brickAnchor: 'upper-walls', // Tracks where the guaranteed facebrick sits
-                    brick: '',
-                    concrete: '',
-                    ground: '',
-                    skirting: '',
-                    balustradeType: '',
-                    balustradeColor: '' // Always stored as a hex string
-                },
-                hero: {
-                    allowBriseSoleil: false,
-                    allowBalcony: true
-                },
-                stairwell: {
-                    enabled: false,
-                    index: -1
-                },
-                ribbonWindow: {
-                    mode: 'none', // 'none' | 'top-floor' | 'stairwell-wing'
-                    wingIndices: []
-                },
-                pattern: [],
-                roof: {
-                    hasBlock: false,
-                    blockWidthModules: 0,
-                    blockX: 0,
-                    blockMaterial: 'brick'
-                }
-            };
+            // =========================================================================
+            // SEEDED PRNG & COLOR UTILITIES (REPLACING P5.JS HELPERS)
+            // =========================================================================
+            let currentRng = Math.random;
 
-            // --- Cached Off-Screen Pattern for Concrete Hatching ---
+            function seedPRNG(seed) {
+                let a = seed >>> 0;
+                currentRng = () => {
+                    a |= 0;
+                    a = (a + 0x6D2B79F5) | 0;
+                    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+
+            const rand = (min = 0, max = 1) => min + currentRng() * (max - min);
+            const pick = (arr) => arr[Math.floor(currentRng() * arr.length)];
+
+            function hexToRgb(hex) {
+                const clean = hex.replace('#', '');
+                const full = clean.length === 3
+                    ? clean.split('').map((c) => c + c).join('')
+                    : clean;
+                const num = parseInt(full, 16);
+                return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+            }
+
+            function lerpHex(hexA, hexB, t) {
+                const a = hexToRgb(hexA);
+                const b = hexToRgb(hexB);
+                const r = Math.round(a.r + (b.r - a.r) * t);
+                const g = Math.round(a.g + (b.g - a.g) * t);
+                const bl = Math.round(a.b + (b.b - a.b) * t);
+                return `rgb(${r}, ${g}, ${bl})`;
+            }
+
+            function hexWithAlpha(hex, alpha) {
+                const { r, g, b } = hexToRgb(hex);
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+
+            function isLightHex(hex) {
+                const { r, g, b } = hexToRgb(hex);
+                return r > 150 || g > 150 || b > 150;
+            }
+
+            // =========================================================================
+            // CANVAS CONTEXT & COMPACT DRAWING PRIMITIVES
+            // =========================================================================
+            let canvas = null;
+            let ctx = null;
+            let canvasW = SINGLE_CANVAS_WIDTH;
+            let canvasH = 0;
             let concreteHatchPattern = null;
 
-            // --- DOM References ---
+            function fillRect(x, y, w, h, color) {
+                ctx.fillStyle = color;
+                ctx.fillRect(x, y, w, h);
+            }
+
+            function strokeRect(x, y, w, h, color, lineWidth = 1) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.strokeRect(x, y, w, h);
+            }
+
+            function drawLine(x1, y1, x2, y2, color, lineWidth = 1) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = lineWidth;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+
+            function fillPolygon(points, color) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(points[0][0], points[0][1]);
+                for (let i = 1; i < points.length; i++) {
+                    ctx.lineTo(points[i][0], points[i][1]);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            function fillCircle(cx, cy, radius, color) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // =========================================================================
+            // STATE & APPLICATION MODEL
+            // =========================================================================
+            function createEmptyBuildingState() {
+                return {
+                    seed: 0,
+                    numFloors: 8,
+                    heightRatio: 1,
+                    doorModuleIndex: 2,
+                    doorWidthUnits: 1.5,
+                    hasGroundWindows: false,
+                    ground: {
+                        type: 'classic',
+                        isBrick: false,
+                        hasAwning: false,
+                        awningColor: '#2C7A7B'
+                    },
+                    materials: {
+                        identity: 'brick-led',
+                        brickAnchor: 'upper-walls',
+                        brick: '',
+                        concrete: '',
+                        ground: '',
+                        skirting: '',
+                        balustradeType: '',
+                        balustradeColor: ''
+                    },
+                    hero: {
+                        allowBriseSoleil: false,
+                        allowBalcony: true
+                    },
+                    stairwell: {
+                        enabled: false,
+                        index: -1
+                    },
+                    ribbonWindow: {
+                        mode: 'none',
+                        wingIndices: []
+                    },
+                    pattern: [],
+                    roof: {
+                        hasBlock: false,
+                        blockWidthModules: 0,
+                        blockX: 0,
+                        blockMaterial: 'brick'
+                    }
+                };
+            }
+
+            let state = createEmptyBuildingState();
+
+            const appState = {
+                mode: 'single',
+                timeOfDay: 'day',
+                maxFloors: 8,
+                singleBuilding: null,
+                streetBuildings: []
+            };
+
             const ui = {};
 
-            /**
-             * Computes the exact canvas height required for the current floor count
-             * plus full roof/penthouse headroom so nothing is ever clipped.
-             */
+            function computeCanvasWidth() {
+                return appState.mode === 'streetscape' ? STREET_CANVAS_WIDTH : SINGLE_CANVAS_WIDTH;
+            }
+
             function computeCanvasHeight(numFloors) {
                 const upperFloorsUnits = (numFloors - 1) * UPPER_FLOOR_HEIGHT_UNITS;
-                const totalUnits = GROUND_FLOOR_HEIGHT_UNITS + upperFloorsUnits + ROOF_HEADROOM_UNITS;
+                const totalUnits = GROUND_FLOOR_HEIGHT_UNITS + upperFloorsUnits + ROOF_HEADROOM_UNITS + PAVEMENT_HEIGHT_UNITS;
                 return totalUnits * UNIT_SIZE;
             }
 
-            p.setup = () => {
-                try {
-                    const initialHeight = computeCanvasHeight(state.numFloors);
-                    const canvas = p.createCanvas(CANVAS_WIDTH, initialHeight);
-                    canvas.parent('canvas-container');
-                    // Render at 2x pixel density for crisp lines and high-res PNG exports
-                    p.pixelDensity(2);
-                    p.noLoop();
-                    p.rectMode(p.CORNER);
-
-                    // Build off-screen concrete grid hatch pattern once
-                    const pg = p.createGraphics(UNIT_SIZE, UNIT_SIZE);
-                    pg.pixelDensity(1);
-                    pg.stroke(0, 180);
-                    pg.strokeWeight(1);
-                    pg.line(0, 0, 0, UNIT_SIZE);
-                    pg.line(0, 0, UNIT_SIZE, 0);
-                    concreteHatchPattern = p.drawingContext.createPattern(pg.canvas, 'repeat');
-
-                    bindUI();
-                    generateAndDraw();
-                } catch (err) {
-                    console.error('Failed to initialize Hillbrow Facade Generator:', err);
-                }
-            };
-
-            /**
-             * Wires up DOM controls, slider updates, PNG export, and modal accessibility.
-             */
-            function bindUI() {
-                ui.floorsSlider = document.getElementById('floorsSlider');
-                ui.floorValueSpan = document.getElementById('floorValue');
-                ui.generateButton = document.getElementById('generateButton');
-                ui.exportButton = document.getElementById('exportButton');
-                ui.helpButton = document.getElementById('helpButton');
-                ui.closeModal = document.getElementById('closeModal');
-                ui.closeModalX = document.getElementById('closeModalX');
-                ui.modalBackdrop = document.getElementById('modalBackdrop');
-                ui.descriptionContainer = document.getElementById('description-container');
-                ui.helpModal = document.getElementById('helpModal');
-                ui.statusMessage = document.getElementById('statusMessage');
-
-                ui.generateButton.addEventListener('click', generateAndDraw);
-
-                ui.floorsSlider.addEventListener('input', () => {
-                    const nextFloors = parseInt(ui.floorsSlider.value, 10);
-                    ui.floorValueSpan.textContent = nextFloors;
-                    updateFloorCount(nextFloors);
-                });
-
-                ui.exportButton.addEventListener('click', exportFacadePNG);
-
-                const openModal = () => ui.helpModal.classList.remove('hidden');
-                const closeModal = () => ui.helpModal.classList.add('hidden');
-
-                ui.helpButton.addEventListener('click', openModal);
-                ui.closeModal.addEventListener('click', closeModal);
-                ui.closeModalX.addEventListener('click', closeModal);
-                ui.modalBackdrop.addEventListener('click', closeModal);
-
-                document.addEventListener('keydown', (e) => {
-                    if (e.key === 'Escape' && !ui.helpModal.classList.contains('hidden')) {
-                        closeModal();
-                    }
-                });
+            function resizeCanvas(w, h) {
+                canvasW = w;
+                canvasH = h;
+                canvas.width = w * DPR;
+                canvas.height = h * DPR;
+                canvas.style.width = `${w}px`;
+                canvas.style.height = `${h}px`;
+                ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
             }
 
-            /**
-             * Pure rendering pass: draws the entire building strictly from `state`.
-             */
-            p.draw = () => {
-                p.background('#0f172a'); // Deep slate sky
+            function createConcreteHatchPattern() {
+                const tile = document.createElement('canvas');
+                tile.width = UNIT_SIZE;
+                tile.height = UNIT_SIZE;
+                const tctx = tile.getContext('2d');
+                tctx.strokeStyle = 'rgba(0, 0, 0, 0.706)';
+                tctx.lineWidth = 1;
+                tctx.beginPath();
+                tctx.moveTo(0.5, 0);
+                tctx.lineTo(0.5, UNIT_SIZE);
+                tctx.moveTo(0, 0.5);
+                tctx.lineTo(UNIT_SIZE, 0.5);
+                tctx.stroke();
+                return ctx.createPattern(tile, 'repeat');
+            }
+
+            // =========================================================================
+            // ATMOSPHERE, SKY & STREETSCAPE RENDERING
+            // =========================================================================
+            function adjustForTime(hexColor) {
+                if (appState.timeOfDay === 'sunset') {
+                    return lerpHex(hexColor, '#EA580C', 0.18);
+                }
+                if (appState.timeOfDay === 'night') {
+                    return lerpHex(hexColor, '#0B1120', 0.56);
+                }
+                return hexColor;
+            }
+
+            function isWindowLit(floor, col, slot = 0) {
+                if (appState.timeOfDay === 'day') return false;
+                const prob = appState.timeOfDay === 'night' ? 0.46 : 0.22;
+                const hash = Math.abs(
+                    Math.sin(state.seed * 12.9898 + floor * 78.233 + col * 37.719 + slot * 19.13) * 43758.5453
+                ) % 1;
+                return hash < prob;
+            }
+
+            function getLitWindowColor(variantKey = 0) {
+                const warmPalette = ['#FEF08A', '#FDE047', '#FDBA74', '#FEF9C3'];
+                const idx = Math.abs(state.seed + variantKey * 7) % warmPalette.length;
+                return warmPalette[idx];
+            }
+
+            function drawSky(horizonY) {
+                const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+                if (appState.timeOfDay === 'day') {
+                    grad.addColorStop(0, '#1D4ED8');
+                    grad.addColorStop(0.55, '#60A5FA');
+                    grad.addColorStop(1, '#BAE6FD');
+                } else if (appState.timeOfDay === 'sunset') {
+                    grad.addColorStop(0, '#1E1B4B');
+                    grad.addColorStop(0.45, '#7C2D12');
+                    grad.addColorStop(0.78, '#EA580C');
+                    grad.addColorStop(1, '#FBBF24');
+                } else {
+                    grad.addColorStop(0, '#020617');
+                    grad.addColorStop(0.65, '#0F172A');
+                    grad.addColorStop(1, '#1E293B');
+                }
+
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, canvasW, canvasH);
+
+                if (appState.timeOfDay === 'night') {
+                    const starCount = appState.mode === 'streetscape' ? 75 : 28;
+                    for (let i = 0; i < starCount; i++) {
+                        const sx = (((i * 197.3 + 41) % 100) / 100) * canvasW;
+                        const sy = (((i * 83.7 + 17) % 100) / 100) * (horizonY * 0.55);
+                        const alpha = (100 + ((i * 37) % 130)) / 255;
+                        fillCircle(sx, sy, i % 4 === 0 ? 1 : 0.6, `rgba(241, 245, 249, ${alpha.toFixed(2)})`);
+                    }
+                }
+            }
+
+            function drawSinglePavement(groundLineY, pavementPx) {
+                fillRect(0, groundLineY, canvasW, pavementPx * 0.55, adjustForTime('#94A3B8'));
+                fillRect(0, groundLineY + pavementPx * 0.55, canvasW, pavementPx * 0.45, adjustForTime('#334155'));
+                drawLine(0, groundLineY, canvasW, groundLineY, 'rgba(0, 0, 0, 0.55)', 1);
+            }
+
+            function drawStreetscapeBase(groundLineY, pavementPx, streetX, streetW) {
+                const sidewalkH = pavementPx * 0.48;
+                const roadY = groundLineY + sidewalkH;
+                const roadH = pavementPx - sidewalkH;
+
+                fillRect(0, groundLineY, canvasW, sidewalkH, adjustForTime('#94A3B8'));
+                fillRect(0, roadY, canvasW, roadH, adjustForTime('#1E293B'));
+                fillRect(streetX, groundLineY - 2, streetW, sidewalkH + 4, adjustForTime('#334155'));
+
+                // Curb returns
+                fillRect(streetX - 4, groundLineY, 4, sidewalkH, adjustForTime('#CBD5E1'));
+                fillRect(streetX + streetW, groundLineY, 4, sidewalkH, adjustForTime('#CBD5E1'));
+
+                // Road lane markings
+                const markColor = adjustForTime('#E2E8F0');
+                drawLine(streetX + streetW / 2, groundLineY + 2, streetX + streetW / 2, roadY - 2, markColor, 1.5);
+                for (let dx = 12; dx < canvasW; dx += 32) {
+                    drawLine(dx, roadY + roadH * 0.5, dx + 16, roadY + roadH * 0.5, markColor, 1.5);
+                }
+
+                // Ground lines under both blocks
+                drawLine(0, groundLineY, streetX, groundLineY, 'rgba(0, 0, 0, 0.59)', 1);
+                drawLine(streetX + streetW, groundLineY, canvasW, groundLineY, 'rgba(0, 0, 0, 0.59)', 1);
+
+                drawStreetLamp(streetX - 10, groundLineY, 1);
+                drawStreetLamp(streetX + streetW + 10, groundLineY, -1);
+            }
+
+            function drawStreetLamp(baseX, groundLineY, dir) {
+                const poleH = 3.2 * UNIT_SIZE;
+                const armW = 0.7 * UNIT_SIZE * dir;
+                const topY = groundLineY - poleH;
+                const lampX = baseX + armW;
+
+                if (appState.timeOfDay === 'night' || appState.timeOfDay === 'sunset') {
+                    const alpha = appState.timeOfDay === 'night' ? 0.18 : 0.095;
+                    fillPolygon([
+                        [lampX - 4, topY + 2],
+                        [lampX + 4, topY + 2],
+                        [lampX + 34, groundLineY + 6],
+                        [lampX - 34, groundLineY + 6]
+                    ], `rgba(254, 240, 138, ${alpha})`);
+                }
+
+                const poleCol = adjustForTime('#475569');
+                drawLine(baseX, groundLineY, baseX, topY, poleCol, 2.5);
+                drawLine(baseX, topY, lampX, topY, poleCol, 2.5);
+
+                const bulbCol = (appState.timeOfDay === 'night' || appState.timeOfDay === 'sunset') ? '#FEF08A' : '#E2E8F0';
+                fillRect(lampX - 4, topY - 1, 8, 3.5, bulbCol);
+            }
+
+            function drawPartyWallSeam(seamX, leftBldg, rightBldg, groundLineY) {
+                if (!leftBldg || !rightBldg) return;
+                const sharedFloors = Math.min(leftBldg.numFloors, rightBldg.numFloors);
+                const sharedHeightPx =
+                    (GROUND_FLOOR_HEIGHT_UNITS + (sharedFloors - 1) * UPPER_FLOOR_HEIGHT_UNITS + BALUSTRADE_HEIGHT_RATIO) * UNIT_SIZE;
+                drawLine(seamX, groundLineY - sharedHeightPx, seamX, groundLineY, 'rgba(0, 0, 0, 0.7)', 2);
+            }
+
+            // =========================================================================
+            // MASTER DRAW LOOP
+            // =========================================================================
+            function redraw() {
+                const pavementPx = PAVEMENT_HEIGHT_UNITS * UNIT_SIZE;
+                const groundLineY = canvasH - pavementPx;
+
+                drawSky(groundLineY);
+
+                if (appState.mode === 'single') {
+                    if (appState.singleBuilding) {
+                        drawBuildingAt(appState.singleBuilding, 0, groundLineY);
+                    }
+                    drawSinglePavement(groundLineY, pavementPx);
+                } else {
+                    const facadeW = FACADE_WIDTH_UNITS * UNIT_SIZE;
+                    const marginX = SIDE_MARGIN_UNITS * UNIT_SIZE;
+                    const streetW = STREET_WIDTH_UNITS * UNIT_SIZE;
+                    const xPositions = [
+                        marginX,
+                        marginX + facadeW,
+                        marginX + facadeW * 2 + streetW,
+                        marginX + facadeW * 3 + streetW
+                    ];
+
+                    for (let i = 0; i < appState.streetBuildings.length; i++) {
+                        drawBuildingAt(appState.streetBuildings[i], xPositions[i], groundLineY);
+                    }
+
+                    drawPartyWallSeam(xPositions[1], appState.streetBuildings[0], appState.streetBuildings[1], groundLineY);
+                    drawPartyWallSeam(xPositions[3], appState.streetBuildings[2], appState.streetBuildings[3], groundLineY);
+
+                    drawStreetscapeBase(groundLineY, pavementPx, marginX + facadeW * 2, streetW);
+                }
+            }
+
+            function drawBuildingAt(building, originX, groundLineY) {
+                state = building;
 
                 const groundFloorPx = GROUND_FLOOR_HEIGHT_UNITS * UNIT_SIZE;
                 const upperFloorPx = UPPER_FLOOR_HEIGHT_UNITS * UNIT_SIZE;
                 const panelW = PANEL_WIDTH_UNITS * UNIT_SIZE;
+                const facadeW = FACADE_WIDTH_UNITS * UNIT_SIZE;
 
-                // 1. Draw Upper Floors (bottom to top)
-                let currentY = p.height - groundFloorPx - upperFloorPx;
+                ctx.save();
+                ctx.translate(originX, 0);
+
+                // 1. Upper Floors (bottom to top)
+                let currentY = groundLineY - groundFloorPx - upperFloorPx;
                 for (let floor = 1; floor < state.numFloors; floor++) {
                     const isTopFloor = floor === state.numFloors - 1;
 
-                    // Full-width top-floor ribbon window overrides the top story cleanly
                     if (isTopFloor && state.ribbonWindow.mode === 'top-floor') {
-                        drawRibbonWindowBand(0, currentY, p.width, upperFloorPx, state.materials.concrete);
+                        drawRibbonWindowBand(0, currentY, facadeW, upperFloorPx, state.materials.concrete, floor, 0);
                         currentY -= upperFloorPx;
                         continue;
                     }
@@ -396,253 +1161,211 @@
                             const winSize = WINDOW_SIZE_RATIO * UNIT_SIZE;
                             const winX = x + (panelW - winSize) / 2;
                             const winY = currentY + (upperFloorPx / 3) - (winSize / 2);
-                            drawBoxWindow(winX, winY, winSize);
+                            drawBoxWindow(winX, winY, winSize, isWindowLit(floor, j, 0), floor * 10 + j);
                         } else if (type === 'balcony') {
-                            drawBalconyWithWindow(x, currentY, panelW, upperFloorPx, j);
+                            drawBalconyWithWindow(x, currentY, panelW, upperFloorPx, j, floor);
                         } else if (type === 'brise-soleil') {
-                            drawBriseSoleil(x, currentY, panelW, upperFloorPx);
+                            drawBriseSoleil(x, currentY, panelW, upperFloorPx, 4, 3, floor, j);
                         } else if (type === 'stairwell') {
                             drawStairwell(x, currentY, panelW, upperFloorPx, floor);
                         } else if (type === 'ribbon') {
-                            drawRibbonWindowBand(x, currentY, panelW, upperFloorPx, state.materials.concrete);
+                            drawRibbonWindowBand(x, currentY, panelW, upperFloorPx, state.materials.concrete, floor, j);
                         }
                     }
                     currentY -= upperFloorPx;
                 }
 
-                // 2. Draw Roof (positioned exactly on top of the highest upper floor)
-                const roofBaseY = currentY + upperFloorPx;
-                drawRoof(roofBaseY, p.width);
+                // 2. Roof
+                drawRoof(currentY + upperFloorPx, facadeW);
 
-                // 3. Draw Ground Floor
-                drawGroundFloor(0, p.height - groundFloorPx, p.width, groundFloorPx);
+                // 3. Ground Floor
+                drawGroundFloor(0, groundLineY - groundFloorPx, facadeW, groundFloorPx);
 
-                // 4. Draw Vertical Material-Change Seam Lines & Ground Slab Divider
-                p.stroke(0);
-                p.strokeWeight(1);
-                let borderY = p.height - groundFloorPx;
+                // 4. Vertical Material-Change Seam Lines & Ground Slab Divider
+                const seamColor = appState.timeOfDay === 'night' ? 'rgba(0, 0, 0, 0.82)' : '#000000';
+                let borderY = groundLineY - groundFloorPx;
                 for (let floor = 1; floor < state.numFloors; floor++) {
                     const isTopFloor = floor === state.numFloors - 1;
                     if (!(isTopFloor && state.ribbonWindow.mode === 'top-floor')) {
                         for (let j = 0; j < state.pattern.length - 1; j++) {
                             const type1 = state.pattern[j].type;
                             const type2 = state.pattern[j + 1].type;
-                            const color1 = getPanelColor(type1);
-                            const color2 = getPanelColor(type2);
-                            if (color1 !== color2 || type1 === 'stairwell' || type2 === 'stairwell') {
+                            if (getPanelColor(type1) !== getPanelColor(type2) || type1 === 'stairwell' || type2 === 'stairwell') {
                                 const lineX = (j + 1) * panelW;
-                                p.line(lineX, borderY - upperFloorPx, lineX, borderY);
+                                drawLine(lineX, borderY - upperFloorPx, lineX, borderY, seamColor, 1);
                             }
                         }
                     }
                     borderY -= upperFloorPx;
                 }
-                p.line(0, p.height - groundFloorPx, p.width, p.height - groundFloorPx);
-            };
+                drawLine(0, groundLineY - groundFloorPx, facadeW, groundLineY - groundFloorPx, seamColor, 1);
+
+                ctx.restore();
+            }
 
             // =========================================================================
             // STATE GENERATION & RESTRAINED SHAPE GRAMMAR
             // =========================================================================
+            function generateBuilding(targetFloors, forcedHeightRatio = null) {
+                const b = createEmptyBuildingState();
+                state = b;
 
-            /**
-             * Populates every random attribute of `state` in one place.
-             */
-            function randomizeState() {
-                state.seed = Math.floor(100000 + Math.random() * 900000);
-                p.randomSeed(state.seed);
+                b.seed = Math.floor(100000 + Math.random() * 900000);
+                seedPRNG(b.seed);
 
-                state.numFloors = parseInt(ui.floorsSlider.value, 10);
-                p.resizeCanvas(CANVAS_WIDTH, computeCanvasHeight(state.numFloors));
+                b.heightRatio = forcedHeightRatio !== null ? forcedHeightRatio : rand(0, 1);
+                b.numFloors = targetFloors;
 
-                // Ground floor typology & entrance positioning
-                state.doorModuleIndex = p.random([0, 1, 2, 3, 4]);
-                state.doorWidthUnits = p.random([1.5, 2]);
-                state.hasGroundWindows = p.random(1) < 0.5;
+                b.doorModuleIndex = pick([0, 1, 2, 3, 4]);
+                b.doorWidthUnits = pick([1.5, 2]);
+                b.hasGroundWindows = rand() < 0.5;
 
-                const groundRoll = p.random(1);
-                if (groundRoll < 0.25) state.ground.type = 'classic';
-                else if (groundRoll < 0.55) state.ground.type = 'storefronts';
-                else if (groundRoll < 0.80) state.ground.type = 'piloti';
-                else state.ground.type = 'brise-soleil';
+                const groundRoll = rand();
+                if (groundRoll < 0.25) b.ground.type = 'classic';
+                else if (groundRoll < 0.55) b.ground.type = 'storefronts';
+                else if (groundRoll < 0.80) b.ground.type = 'piloti';
+                else b.ground.type = 'brise-soleil';
 
-                state.ground.hasAwning = p.random(1) < 0.55;
-                state.ground.awningColor = p.random(PALETTES.awning);
-                state.ground.isBrick = false;
+                b.ground.hasAwning = rand() < 0.55;
+                b.ground.awningColor = pick(PALETTES.awning);
+                b.ground.isBrick = false;
 
-                // Dominant Cladding Identity (50% brick-led / 50% concrete-led)
-                state.materials.identity = p.random(1) < 0.5 ? 'brick-led' : 'concrete-led';
-                state.materials.brick = p.random(PALETTES.brick);
-                state.materials.concrete = p.random(PALETTES.concrete);
-                state.materials.ground = p.random(PALETTES.ground);
-                state.materials.skirting = p.random(PALETTES.skirting);
+                b.materials.identity = rand() < 0.5 ? 'brick-led' : 'concrete-led';
+                b.materials.brick = pick(PALETTES.brick);
+                b.materials.concrete = pick(PALETTES.concrete);
+                b.materials.ground = pick(PALETTES.ground);
+                b.materials.skirting = pick(PALETTES.skirting);
 
-                // Initial balustrade assignment
-                if (state.materials.identity === 'brick-led') {
-                    state.materials.balustradeType = p.random(1) < 0.55 ? 'brick' : 'white';
+                if (b.materials.identity === 'brick-led') {
+                    b.materials.balustradeType = rand() < 0.55 ? 'brick' : 'white';
                 } else {
-                    state.materials.balustradeType = p.random(1) < 0.55 ? 'concrete' : 'white';
+                    b.materials.balustradeType = rand() < 0.55 ? 'concrete' : 'white';
                 }
 
-                // Intentional, Rarer Hero Features (building-level selection)
-                state.stairwell.enabled = false;
-                state.stairwell.index = -1;
-                state.ribbonWindow.mode = 'none';
-                state.ribbonWindow.wingIndices = [];
-                state.hero.allowBriseSoleil = false;
-                state.hero.allowBalcony = true;
+                // Building-level Hero Feature Selection
+                b.stairwell.enabled = false;
+                b.stairwell.index = -1;
+                b.ribbonWindow.mode = 'none';
+                b.ribbonWindow.wingIndices = [];
+                b.hero.allowBriseSoleil = false;
+                b.hero.allowBalcony = true;
 
-                const heroRoll = p.random(1);
+                const heroRoll = rand();
                 if (heroRoll < 0.25) {
-                    // Clean, restrained facade: walls, windows, and balconies only
+                    // Restrained classic elevation
                 } else if (heroRoll < 0.55) {
-                    state.stairwell.enabled = true;
-                    state.stairwell.index = state.doorModuleIndex;
+                    b.stairwell.enabled = true;
+                    b.stairwell.index = b.doorModuleIndex;
                 } else if (heroRoll < 0.75) {
-                    state.hero.allowBriseSoleil = true;
+                    b.hero.allowBriseSoleil = true;
                 } else if (heroRoll < 0.90) {
-                    state.ribbonWindow.mode = 'top-floor';
+                    b.ribbonWindow.mode = 'top-floor';
                 } else {
-                    // Stairwell + brise-soleil pairing (speculative budget rule: omits balconies)
-                    state.stairwell.enabled = true;
-                    state.stairwell.index = state.doorModuleIndex;
-                    state.hero.allowBriseSoleil = true;
-                    state.hero.allowBalcony = false;
+                    b.stairwell.enabled = true;
+                    b.stairwell.index = b.doorModuleIndex;
+                    b.hero.allowBriseSoleil = true;
+                    b.hero.allowBalcony = false;
                 }
 
-                // Narrow-wing ribbon windows alongside an off-center stairwell
-                if (state.stairwell.enabled) {
-                    const leftCount = state.stairwell.index;
-                    const rightCount = NUM_PANELS - 1 - state.stairwell.index;
+                if (b.stairwell.enabled) {
+                    const leftCount = b.stairwell.index;
+                    const rightCount = NUM_PANELS - 1 - b.stairwell.index;
                     const hasNarrowerWing = leftCount > 0 && rightCount > 0 && leftCount !== rightCount;
-
-                    if (hasNarrowerWing && p.random(1) < 0.5) {
-                        state.ribbonWindow.mode = 'stairwell-wing';
+                    if (hasNarrowerWing && rand() < 0.5) {
+                        b.ribbonWindow.mode = 'stairwell-wing';
                         if (leftCount < rightCount) {
-                            for (let idx = 0; idx < leftCount; idx++) state.ribbonWindow.wingIndices.push(idx);
+                            for (let idx = 0; idx < leftCount; idx++) b.ribbonWindow.wingIndices.push(idx);
                         } else {
-                            for (let idx = state.stairwell.index + 1; idx < NUM_PANELS; idx++) state.ribbonWindow.wingIndices.push(idx);
+                            for (let idx = b.stairwell.index + 1; idx < NUM_PANELS; idx++) b.ribbonWindow.wingIndices.push(idx);
                         }
                     }
                 }
 
-                // Upper floor repeating module pattern
-                state.pattern = generateValidPattern();
+                b.pattern = generateValidPattern();
 
-                // Roof / Penthouse properties (35% chance)
-                state.roof.hasBlock = p.random(1) < 0.35;
-                if (state.roof.hasBlock) {
-                    state.roof.blockWidthModules = p.random([1, 2, 3]);
-                    const maxOffsetModules = NUM_PANELS - state.roof.blockWidthModules;
-                    state.roof.blockX = Math.floor(p.random(0, maxOffsetModules + 1)) * PANEL_WIDTH_UNITS * UNIT_SIZE;
-                    state.roof.blockMaterial = state.materials.identity === 'brick-led' ? 'brick' : 'concrete';
+                b.roof.hasBlock = rand() < 0.35;
+                if (b.roof.hasBlock) {
+                    b.roof.blockWidthModules = pick([1, 2, 3]);
+                    const maxOffsetModules = NUM_PANELS - b.roof.blockWidthModules;
+                    b.roof.blockX = Math.floor(rand(0, maxOffsetModules + 1)) * PANEL_WIDTH_UNITS * UNIT_SIZE;
+                    b.roof.blockMaterial = b.materials.identity === 'brick-led' ? 'brick' : 'concrete';
                 }
 
-                // --- Vernacular Facebrick Guarantee ---
-                // Ensure every single building features at least one facebrick element.
-                if (state.materials.identity === 'concrete-led') {
-                    const anchorRoll = p.random(1);
+                // Vernacular Facebrick Guarantee
+                if (b.materials.identity === 'concrete-led') {
+                    const anchorRoll = rand();
                     if (anchorRoll < 0.48) {
-                        // Ground-floor facebrick podium / piers / recessed lobby core
-                        state.ground.isBrick = true;
-                        state.materials.brickAnchor = 'ground-base';
-                    } else if (anchorRoll < 0.88 || !state.roof.hasBlock) {
-                        // Facebrick balustrades (roof parapet + any balconies)
-                        state.materials.balustradeType = 'brick';
-                        state.materials.brickAnchor = 'balustrades';
+                        b.ground.isBrick = true;
+                        b.materials.brickAnchor = 'ground-base';
+                    } else if (anchorRoll < 0.88 || !b.roof.hasBlock) {
+                        b.materials.balustradeType = 'brick';
+                        b.materials.brickAnchor = 'balustrades';
                     } else {
-                        // Facebrick rooftop penthouse block
-                        state.roof.blockMaterial = 'brick';
-                        state.materials.brickAnchor = 'penthouse';
+                        b.roof.blockMaterial = 'brick';
+                        b.materials.brickAnchor = 'penthouse';
                     }
                 } else {
-                    // Brick-led building: verify at least one brick element is actually visible
-                    const hasUpperBrick = state.pattern.some((m) => m.type === 'brown' || m.type === 'window');
-                    const hasBrickRoof = state.roof.hasBlock && state.roof.blockMaterial === 'brick';
-                    const hasBrickBalustrade = state.materials.balustradeType === 'brick';
+                    const hasUpperBrick = b.pattern.some((m) => m.type === 'brown' || m.type === 'window');
+                    const hasBrickRoof = b.roof.hasBlock && b.roof.blockMaterial === 'brick';
+                    const hasBrickBalustrade = b.materials.balustradeType === 'brick';
 
-                    // Also give brick-led buildings a 35% chance of carrying brick onto the ground floor
-                    if (p.random(1) < 0.35) {
-                        state.ground.isBrick = true;
-                    }
+                    if (rand() < 0.35) b.ground.isBrick = true;
 
-                    if (hasUpperBrick) {
-                        state.materials.brickAnchor = 'upper-walls';
-                    } else if (state.ground.isBrick) {
-                        state.materials.brickAnchor = 'ground-base';
-                    } else if (hasBrickBalustrade) {
-                        state.materials.brickAnchor = 'balustrades';
-                    } else if (hasBrickRoof) {
-                        state.materials.brickAnchor = 'penthouse';
-                    } else {
-                        // Safeguard fallback: assign brick balustrades so facebrick is always present
-                        state.materials.balustradeType = 'brick';
-                        state.materials.brickAnchor = 'balustrades';
+                    if (hasUpperBrick) b.materials.brickAnchor = 'upper-walls';
+                    else if (b.ground.isBrick) b.materials.brickAnchor = 'ground-base';
+                    else if (hasBrickBalustrade) b.materials.brickAnchor = 'balustrades';
+                    else if (hasBrickRoof) b.materials.brickAnchor = 'penthouse';
+                    else {
+                        b.materials.balustradeType = 'brick';
+                        b.materials.brickAnchor = 'balustrades';
                     }
                 }
 
-                // Finalize hex color string for balustrade after brick-anchor resolution
-                if (state.materials.balustradeType === 'brick') {
-                    state.materials.balustradeColor = state.materials.brick;
-                } else if (state.materials.balustradeType === 'concrete') {
-                    state.materials.balustradeColor = state.materials.concrete;
-                } else {
-                    state.materials.balustradeColor = '#FFFFFF';
-                }
+                if (b.materials.balustradeType === 'brick') b.materials.balustradeColor = b.materials.brick;
+                else if (b.materials.balustradeType === 'concrete') b.materials.balustradeColor = b.materials.concrete;
+                else b.materials.balustradeColor = '#FFFFFF';
+
+                return b;
             }
 
-            /**
-             * Updates only the floor count on the active building and redraws cleanly.
-             */
-            function updateFloorCount(newFloors) {
-                state.numFloors = newFloors;
-                p.resizeCanvas(CANVAS_WIDTH, computeCanvasHeight(state.numFloors));
-                p.redraw();
-                renderDescription();
+            function generateStreetscapeBuildings() {
+                const ratios = [0.05, 0.38, 0.72, 1.0].sort(() => Math.random() - 0.5);
+                appState.streetBuildings = ratios.map((ratio) => {
+                    const jittered = Math.max(0, Math.min(1, ratio + (Math.random() - 0.5) * 0.18));
+                    const floors = Math.round(4 + jittered * (appState.maxFloors - 4));
+                    return generateBuilding(floors, jittered);
+                });
             }
 
-            /**
-             * Generates a 5-module pattern that satisfies all Hillbrow shape grammar & restraint rules.
-             */
             function generateValidPattern() {
-                let pattern;
-                let attempts = 0;
-                const MAX_ATTEMPTS = 300;
+                for (let attempts = 0; attempts < 400; attempts++) {
+                    const pattern = createRandomPattern();
+                    if (isValidPattern(pattern)) return pattern;
+                }
 
-                do {
-                    pattern = createRandomPattern();
-                    attempts++;
-                } while (!isValidPattern(pattern) && attempts < MAX_ATTEMPTS);
-
-                return pattern;
+                const fallbackBlank = state.materials.identity === 'concrete-led' ? 'concrete' : 'brown';
+                const fallback = [
+                    { type: 'window' },
+                    { type: state.hero.allowBalcony ? 'balcony' : 'brise-soleil' },
+                    { type: 'window' },
+                    { type: fallbackBlank },
+                    { type: 'window' }
+                ];
+                if (state.stairwell.enabled) fallback[state.stairwell.index] = { type: 'stairwell' };
+                if (state.ribbonWindow.mode === 'stairwell-wing') {
+                    state.ribbonWindow.wingIndices.forEach((idx) => {
+                        fallback[idx] = { type: 'ribbon' };
+                    });
+                }
+                return fallback;
             }
 
             function createRandomPattern() {
                 const pattern = [];
-                let lastType = '';
                 const isBlank = (t) => t === 'brown' || t === 'concrete';
-                const primaryBlank = state.materials.identity === 'brick-led' ? 'brown' : 'concrete';
-
-                const basePool = ['window', primaryBlank];
-                if (state.hero.allowBalcony) basePool.push('balcony');
-                if (state.hero.allowBriseSoleil) basePool.push('brise-soleil');
-
-                // Cap the residential bay vocabulary to keep the facade cohesive
-                const hasCoreAndWing = state.stairwell.enabled && state.ribbonWindow.mode === 'stairwell-wing';
-                const maxResidentialTypes = hasCoreAndWing ? 2 : (state.stairwell.enabled ? 2 : 3);
-
-                let residentialPool = [...basePool];
-                if (residentialPool.length > maxResidentialTypes) {
-                    const required = ['window'];
-                    if (state.hero.allowBriseSoleil) required.push('brise-soleil');
-                    else if (state.hero.allowBalcony) required.push('balcony');
-
-                    const extras = residentialPool.filter((c) => !required.includes(c));
-                    residentialPool = [...required];
-                    while (residentialPool.length < maxResidentialTypes && extras.length > 0) {
-                        const pickIdx = Math.floor(p.random(extras.length));
-                        residentialPool.push(extras.splice(pickIdx, 1)[0]);
-                    }
-                }
+                const dominantBlank = state.materials.identity === 'concrete-led' ? 'concrete' : 'brown';
+                let lastType = '';
+                let briseCount = 0;
 
                 for (let j = 0; j < NUM_PANELS; j++) {
                     let newType;
@@ -651,108 +1374,101 @@
                         newType = 'stairwell';
                     } else if (state.ribbonWindow.mode === 'stairwell-wing' && state.ribbonWindow.wingIndices.includes(j)) {
                         newType = 'ribbon';
+                    } else if (j === state.doorModuleIndex) {
+                        const r = rand();
+                        if (r < 0.32) newType = 'window';
+                        else if (r < 0.62) newType = 'concrete';
+                        else if (r < 0.90 && state.hero.allowBalcony) newType = 'balcony';
+                        else newType = dominantBlank;
                     } else {
-                        let validChoices = [...residentialPool];
-                        if (lastType === 'balcony') {
-                            validChoices = validChoices.filter((c) => c !== 'balcony');
-                        }
-                        if (isBlank(lastType)) {
-                            validChoices = validChoices.filter((c) => !isBlank(c));
-                        }
-                        if (validChoices.length === 0) validChoices = ['window'];
-                        newType = p.random(validChoices);
+                        let validChoices = ['window', dominantBlank];
+                        if (state.hero.allowBalcony) validChoices.push('balcony');
+                        if (state.hero.allowBriseSoleil && briseCount < 2) validChoices.push('brise-soleil');
+
+                        if (lastType === 'balcony') validChoices = validChoices.filter((c) => c !== 'balcony');
+                        if (isBlank(lastType)) validChoices = validChoices.filter((c) => !isBlank(c));
+
+                        newType = pick(validChoices);
                     }
 
+                    if (newType === 'brise-soleil') briseCount++;
                     pattern.push({ type: newType });
                     lastType = newType;
                 }
+
                 return pattern;
             }
 
             function isValidPattern(pattern) {
                 const isBlank = (t) => t === 'brown' || t === 'concrete';
-                const hasBalcony = pattern.some((mod) => mod.type === 'balcony');
-                const hasBriseSoleil = pattern.some((mod) => mod.type === 'brise-soleil');
-                const hasStairwell = pattern.some((mod) => mod.type === 'stairwell');
+                const hasBalcony = pattern.some((m) => m.type === 'balcony');
+                const hasBrise = pattern.some((m) => m.type === 'brise-soleil');
+                const hasStairwell = pattern.some((m) => m.type === 'stairwell');
 
-                // Must contain at least one balcony (or brise-soleil when paired with a stairwell)
-                if (!hasBalcony && !(hasStairwell && hasBriseSoleil)) return false;
+                // Speculative budget rule: max 2 of brise-soleil, stairwell, or balcony
+                if ((hasBalcony ? 1 : 0) + (hasBrise ? 1 : 0) + (hasStairwell ? 1 : 0) > 2) return false;
 
-                // If brise-soleil was chosen as the building's hero move, ensure at least 1 appears
-                if (state.hero.allowBriseSoleil && !hasBriseSoleil) return false;
+                const briseCount = pattern.filter((m) => m.type === 'brise-soleil').length;
+                if (state.hero.allowBriseSoleil && (briseCount < 1 || briseCount > 2)) return false;
 
-                // Left and right edges cannot both be blank walls
-                if (isBlank(pattern[0].type) && isBlank(pattern[NUM_PANELS - 1].type)) return false;
+                if (state.hero.allowBalcony && !hasBalcony) return false;
 
-                // Center door requires an asymmetrical upper pattern
-                const centerIndex = Math.floor(NUM_PANELS / 2);
-                if (state.doorModuleIndex === centerIndex) {
-                    const isSymmetrical = pattern.every(
-                        (mod, i) => mod.type === pattern[NUM_PANELS - 1 - i].type
-                    );
-                    if (isSymmetrical) return false;
-                }
-
-                // Adjacency bans (no adjacent balconies, no adjacent blank walls)
-                for (let i = 1; i < pattern.length; i++) {
-                    if (pattern[i - 1].type === 'balcony' && pattern[i].type === 'balcony') return false;
-                    if (isBlank(pattern[i - 1].type) && isBlank(pattern[i].type)) return false;
-                }
-
-                // At most 2 brise-soleil bays per floor
-                const briseCount = pattern.filter((mod) => mod.type === 'brise-soleil').length;
-                if (briseCount > 2) return false;
-
-                // Speculative budget rule — at most 2 of {brise-soleil, stairwell, balcony}
-                const costlyFeatureCount = (hasBalcony ? 1 : 0) + (hasBriseSoleil ? 1 : 0) + (hasStairwell ? 1 : 0);
-                if (costlyFeatureCount > 2) return false;
-
-                // Cap distinct bay vocabulary
-                const hasCoreAndWing = state.stairwell.enabled && state.ribbonWindow.mode === 'stairwell-wing';
-                if (hasCoreAndWing) {
+                // Capped bay vocabulary
+                const distinctTypes = new Set(pattern.map((m) => m.type));
+                if (state.ribbonWindow.mode === 'stairwell-wing') {
                     const residentialTypes = new Set(
                         pattern.filter((m) => m.type !== 'stairwell' && m.type !== 'ribbon').map((m) => m.type)
                     );
                     if (residentialTypes.size > 2) return false;
-                } else {
-                    const uniqueTypes = new Set(pattern.map((m) => m.type));
-                    if (uniqueTypes.size > 3) return false;
+                } else if (distinctTypes.size > 3) {
+                    return false;
+                }
+
+                if (isBlank(pattern[0].type) && isBlank(pattern[NUM_PANELS - 1].type)) return false;
+
+                const centerIndex = Math.floor(NUM_PANELS / 2);
+                if (state.doorModuleIndex === centerIndex) {
+                    let isSymmetrical = true;
+                    for (let i = 0; i < centerIndex; i++) {
+                        if (pattern[i].type !== pattern[NUM_PANELS - 1 - i].type) {
+                            isSymmetrical = false;
+                            break;
+                        }
+                    }
+                    if (isSymmetrical) return false;
+                }
+
+                for (let i = 1; i < pattern.length; i++) {
+                    if (pattern[i - 1].type === 'balcony' && pattern[i].type === 'balcony') return false;
+                    if (isBlank(pattern[i - 1].type) && isBlank(pattern[i].type)) return false;
                 }
 
                 return true;
             }
 
             // =========================================================================
-            // PURE RENDERING FUNCTIONS
+            // ARCHITECTURAL MODULE RENDERERS
             // =========================================================================
-
             function drawBrownWall(x, y, w, h) {
-                p.fill(state.materials.brick);
-                p.noStroke();
-                p.rect(x, y, w, h);
+                fillRect(x, y, w, h, adjustForTime(state.materials.brick));
             }
 
             function drawConcreteWall(x, y, w, h) {
-                p.fill(state.materials.concrete);
-                p.noStroke();
-                p.rect(x, y, w, h);
-
+                fillRect(x, y, w, h, adjustForTime(state.materials.concrete));
                 if (concreteHatchPattern) {
-                    p.drawingContext.fillStyle = concreteHatchPattern;
-                    p.rect(x, y, w, h);
+                    ctx.save();
+                    ctx.globalAlpha = appState.timeOfDay === 'night' ? 0.45 : 1.0;
+                    ctx.fillStyle = concreteHatchPattern;
+                    ctx.fillRect(x, y, w, h);
+                    ctx.restore();
                 }
             }
 
-            /**
-             * Draws a recessed balcony with top slab fascia, shadowed glazing,
-             * and a balustrade matching the building's parapet material.
-             */
-            function drawBalconyWithWindow(x, y, w, h, panelIndex) {
+            function drawBalconyWithWindow(x, y, w, h, panelIndex, floorIndex = 1) {
                 const fasciaH = BALCONY_FASCIA_RATIO * UNIT_SIZE;
                 const windowH = BALCONY_WINDOW_RATIO * UNIT_SIZE;
                 const balustradeH = BALUSTRADE_HEIGHT_RATIO * UNIT_SIZE;
 
-                // Sample an actual neighboring bay for the upper fascia color
                 const neighborIdx = panelIndex > 0 ? panelIndex - 1 : panelIndex + 1;
                 const neighborType = state.pattern[neighborIdx] ? state.pattern[neighborIdx].type : 'concrete';
                 const fasciaColor =
@@ -760,146 +1476,122 @@
                         ? PALETTES.concrete[1]
                         : (neighborType === 'stairwell' ? state.materials.concrete : getPanelColor(neighborType));
 
-                p.fill(fasciaColor);
-                p.noStroke();
-                p.rect(x, y, w, fasciaH);
+                fillRect(x, y, w, fasciaH, adjustForTime(fasciaColor));
 
-                // Recessed balcony glazing with deep ceiling & left-wall cast shadows
                 const windowY = y + fasciaH;
-                p.fill('#4A5568');
-                p.rect(x, windowY, w, windowH);
+                const lit = isWindowLit(floorIndex, panelIndex, 1);
 
-                p.fill('#2D3748');
-                p.rect(x, windowY, w, windowH * 0.28);
-                p.rect(x, windowY, w * 0.12, windowH);
+                if (lit) {
+                    fillRect(x, windowY, w, windowH, getLitWindowColor(floorIndex * 7 + panelIndex));
+                    fillRect(x, windowY, w, windowH * 0.24, 'rgba(180, 83, 9, 0.29)');
+                    fillRect(x, windowY, w * 0.1, windowH, 'rgba(180, 83, 9, 0.29)');
+                } else {
+                    fillRect(x, windowY, w, windowH, adjustForTime('#4A5568'));
+                    fillRect(x, windowY, w, windowH * 0.28, adjustForTime('#2D3748'));
+                    fillRect(x, windowY, w * 0.12, windowH, adjustForTime('#2D3748'));
+                }
 
-                // Slim window mullion divider
-                p.stroke(148, 163, 184, 90);
-                p.strokeWeight(1);
-                p.line(x + w * 0.5, windowY, x + w * 0.5, windowY + windowH);
+                const mullionCol = lit ? 'rgba(120, 53, 15, 0.43)' : 'rgba(148, 163, 184, 0.43)';
+                drawLine(x + w * 0.5, windowY, x + w * 0.5, windowY + windowH, mullionCol, 1);
 
-                // Balustrade wall
                 const balustradeY = y + fasciaH + windowH;
-                p.noStroke();
-                p.fill(state.materials.balustradeColor);
-                p.rect(x, balustradeY, w, balustradeH);
+                fillRect(x, balustradeY, w, balustradeH, adjustForTime(state.materials.balustradeColor));
 
                 if (state.materials.balustradeType === 'white') {
-                    p.stroke(0);
-                    p.strokeWeight(1);
+                    const lineCol = appState.timeOfDay === 'night' ? 'rgba(0, 0, 0, 0.55)' : '#000000';
                     const lineSpacing = 0.1 * UNIT_SIZE;
                     for (let lineY = balustradeY + lineSpacing; lineY < balustradeY + balustradeH; lineY += lineSpacing) {
-                        p.line(x, lineY, x + w, lineY);
+                        drawLine(x, lineY, x + w, lineY, lineCol, 1);
                     }
                 }
 
-                // Crisp white handrail along the top of the balcony balustrade
-                p.stroke(255);
-                p.strokeWeight(0.08 * UNIT_SIZE);
-                p.line(x, balustradeY, x + w, balustradeY);
+                drawLine(x, balustradeY, x + w, balustradeY, adjustForTime('#FFFFFF'), 0.08 * UNIT_SIZE);
             }
 
-            /**
-             * Draws a continuous horizontal modernist ribbon window band with
-             * dark glazing, slim steel mullions, overhang shadow, and concrete lintel/sill.
-             */
-            function drawRibbonWindowBand(x, y, w, h, wallColor) {
+            function drawRibbonWindowBand(x, y, w, h, wallColor, floorIndex = 1, bayIndex = 0) {
                 const lintelH = h * 0.24;
                 const glassH = h * 0.44;
                 const spandrelY = y + lintelH + glassH;
                 const spandrelH = h - lintelH - glassH;
 
-                // Upper lintel & lower spandrel wall
-                p.fill(wallColor);
-                p.noStroke();
-                p.rect(x, y, w, h);
+                fillRect(x, y, w, h, adjustForTime(wallColor));
 
                 if (concreteHatchPattern) {
-                    p.drawingContext.fillStyle = concreteHatchPattern;
-                    p.rect(x, y, w, lintelH);
-                    p.rect(x, spandrelY, w, spandrelH);
+                    ctx.save();
+                    ctx.globalAlpha = appState.timeOfDay === 'night' ? 0.45 : 1.0;
+                    ctx.fillStyle = concreteHatchPattern;
+                    ctx.fillRect(x, y, w, lintelH);
+                    ctx.fillRect(x, spandrelY, w, spandrelH);
+                    ctx.restore();
                 }
 
-                // Continuous dark ribbon glazing
                 const glassY = y + lintelH;
-                p.fill('#1A202C');
-                p.noStroke();
-                p.rect(x, glassY, w, glassH);
-
-                // Deep overhang cast shadow under the concrete lintel
-                p.fill('#0B1120');
-                p.rect(x, glassY, w, glassH * 0.28);
-
-                // Subtle sky reflection band along lower glass
-                p.fill(148, 163, 184, 35);
-                p.rect(x, glassY + glassH * 0.62, w, glassH * 0.26);
-
-                // Slim vertical steel mullions spaced evenly across the ribbon
                 const mullionSpacing = 0.75 * UNIT_SIZE;
-                p.stroke('#CBD5E1');
-                p.strokeWeight(1.5);
-                for (let mx = x + mullionSpacing; mx < x + w - 2; mx += mullionSpacing) {
-                    p.line(mx, glassY, mx, glassY + glassH);
+                fillRect(x, glassY, w, glassH, '#0F172A');
+
+                if (appState.timeOfDay !== 'day') {
+                    let paneIdx = 0;
+                    for (let mx = x; mx < x + w - 1; mx += mullionSpacing) {
+                        const paneW = Math.min(mullionSpacing, x + w - mx);
+                        if (isWindowLit(floorIndex, bayIndex * 6 + paneIdx, 3)) {
+                            fillRect(mx, glassY, paneW, glassH, getLitWindowColor(floorIndex * 11 + paneIdx));
+                        }
+                        paneIdx++;
+                    }
                 }
 
-                // Projecting off-white concrete lintel & sill bands
-                const trimH = 0.14 * UNIT_SIZE;
-                p.noStroke();
-                p.fill('#F1F5F9');
-                p.rect(x, glassY - trimH, w, trimH);
-                p.rect(x, glassY + glassH, w, trimH);
+                fillRect(x, glassY, w, glassH * 0.26, 'rgba(0, 0, 0, 0.47)');
+                if (appState.timeOfDay === 'day') {
+                    fillRect(x, glassY + glassH * 0.62, w, glassH * 0.26, 'rgba(148, 163, 184, 0.14)');
+                }
 
-                p.stroke(0, 120);
-                p.strokeWeight(1);
-                p.line(x, glassY - trimH, x + w, glassY - trimH);
-                p.line(x, glassY + glassH + trimH, x + w, glassY + glassH + trimH);
+                const mullionCol = adjustForTime('#CBD5E1');
+                for (let mx = x + mullionSpacing; mx < x + w - 2; mx += mullionSpacing) {
+                    drawLine(mx, glassY, mx, glassY + glassH, mullionCol, 1.5);
+                }
+
+                const trimH = 0.14 * UNIT_SIZE;
+                const trimCol = adjustForTime('#F1F5F9');
+                fillRect(x, glassY - trimH, w, trimH, trimCol);
+                fillRect(x, glassY + glassH, w, trimH, trimCol);
+
+                drawLine(x, glassY - trimH, x + w, glassY - trimH, 'rgba(0, 0, 0, 0.47)', 1);
+                drawLine(x, glassY + glassH + trimH, x + w, glassY + glassH + trimH, 'rgba(0, 0, 0, 0.47)', 1);
             }
 
-            /**
-             * Draws an off-white concrete brise-soleil (egg-crate sun-breaker screen)
-             * with deep shadowed louver cells and crisp concrete fins.
-             */
-            function drawBriseSoleil(x, y, w, h, cols = 4, rows = 3) {
-                const offWhite = '#EDF2F7';
+            function drawBriseSoleil(x, y, w, h, cols = 4, rows = 3, floorIndex = 1, bayIndex = 0) {
                 const finThickness = 0.16 * UNIT_SIZE;
+                const litBehind = floorIndex >= 0 && isWindowLit(floorIndex, bayIndex, 4);
 
-                p.fill(offWhite);
-                p.noStroke();
-                p.rect(x, y, w, h);
+                fillRect(x, y, w, h, adjustForTime('#EDF2F7'));
 
                 const cellW = (w - finThickness * (cols + 1)) / cols;
                 const cellH = (h - finThickness * (rows + 1)) / rows;
+                const edgeHighlight = appState.timeOfDay === 'night' ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.67)';
 
                 for (let r = 0; r < rows; r++) {
                     for (let c = 0; c < cols; c++) {
                         const cx = x + finThickness + c * (cellW + finThickness);
                         const cy = y + finThickness + r * (cellH + finThickness);
 
-                        p.fill('#2D3748');
-                        p.noStroke();
-                        p.rect(cx, cy, cellW, cellH);
+                        if (litBehind) {
+                            fillRect(cx, cy, cellW, cellH, '#D97706');
+                            fillRect(cx, cy, cellW, cellH * 0.36, 'rgba(15, 23, 42, 0.43)');
+                            fillRect(cx, cy, cellW * 0.28, cellH, 'rgba(15, 23, 42, 0.43)');
+                        } else {
+                            fillRect(cx, cy, cellW, cellH, adjustForTime('#2D3748'));
+                            fillRect(cx, cy, cellW, cellH * 0.36, '#0F172A');
+                            fillRect(cx, cy, cellW * 0.28, cellH, '#0F172A');
+                        }
 
-                        p.fill('#1A202C');
-                        p.rect(cx, cy, cellW, cellH * 0.36);
-                        p.rect(cx, cy, cellW * 0.28, cellH);
-
-                        p.stroke(255, 170);
-                        p.strokeWeight(0.75);
-                        p.line(cx, cy + cellH, cx + cellW, cy + cellH);
-                        p.line(cx + cellW, cy, cx + cellW, cy + cellH);
+                        drawLine(cx, cy + cellH, cx + cellW, cy + cellH, edgeHighlight, 0.75);
+                        drawLine(cx + cellW, cy, cx + cellW, cy + cellH, edgeHighlight, 0.75);
                     }
                 }
 
-                p.stroke(0, 90);
-                p.strokeWeight(1);
-                p.noFill();
-                p.rect(x, y, w, h);
+                strokeRect(x, y, w, h, 'rgba(0, 0, 0, 0.35)', 1);
             }
 
-            /**
-             * Draws a continuous vertical aqua glass-block stairwell module.
-             * Supports an optional top white frame cap when extending through the roof parapet.
-             */
             function drawStairwell(x, y, w, h, floorIndex, options = {}) {
                 const { rows = 6, drawTopFrame = false, drawStairs = true } = options;
                 const mullionW = 0.22 * UNIT_SIZE;
@@ -911,130 +1603,95 @@
                 const cols = 5;
                 const blockW = innerW / cols;
                 const blockH = glassH / rows;
+                const isNight = appState.timeOfDay === 'night';
 
-                // White side frames (and top cap frame when terminating at parapet)
-                p.fill('#F8FAFC');
-                p.noStroke();
-                p.rect(x, y, w, h);
+                fillRect(x, y, w, h, adjustForTime('#F8FAFC'));
+                fillRect(innerX, glassY, innerW, glassH, isNight ? '#2DD4BF' : '#5BC0BE');
 
-                p.fill('#5BC0BE');
-                p.rect(innerX, glassY, innerW, glassH);
-
-                // Translucent interior stair flight & half-landing shadow
                 if (drawStairs) {
-                    p.fill(15, 65, 75, 75);
-                    p.rect(innerX, glassY + glassH * 0.46, innerW, glassH * 0.1);
-                    p.beginShape();
-                    if (floorIndex % 2 === 1) {
-                        p.vertex(innerX, glassY + glassH);
-                        p.vertex(innerX + innerW, glassY + glassH * 0.56);
-                        p.vertex(innerX + innerW, glassY + glassH * 0.42);
-                        p.vertex(innerX, glassY + glassH * 0.86);
-                    } else {
-                        p.vertex(innerX + innerW, glassY + glassH);
-                        p.vertex(innerX, glassY + glassH * 0.56);
-                        p.vertex(innerX, glassY + glassH * 0.42);
-                        p.vertex(innerX + innerW, glassY + glassH * 0.86);
-                    }
-                    p.endShape(p.CLOSE);
+                    const stairCol = isNight ? 'rgba(15, 65, 75, 0.53)' : 'rgba(15, 65, 75, 0.29)';
+                    fillRect(innerX, glassY + glassH * 0.46, innerW, glassH * 0.1, stairCol);
+                    const poly = floorIndex % 2 === 1
+                        ? [
+                            [innerX, glassY + glassH],
+                            [innerX + innerW, glassY + glassH * 0.56],
+                            [innerX + innerW, glassY + glassH * 0.42],
+                            [innerX, glassY + glassH * 0.86]
+                        ]
+                        : [
+                            [innerX + innerW, glassY + glassH],
+                            [innerX, glassY + glassH * 0.56],
+                            [innerX, glassY + glassH * 0.42],
+                            [innerX + innerW, glassY + glassH * 0.86]
+                        ];
+                    fillPolygon(poly, stairCol);
                 }
 
-                const aquaShades = ['#7CE0DF', '#67D3D4', '#8BE7E5', '#58C4C6'];
+                const aquaShades = isNight
+                    ? ['#99F6E4', '#5EEAD4', '#CCFBF1', '#2DD4BF']
+                    : ['#7CE0DF', '#67D3D4', '#8BE7E5', '#58C4C6'];
+                const blockAlpha = isNight ? 0.84 : 0.73;
+                const hiCol = isNight ? 'rgba(230, 255, 255, 0.86)' : 'rgba(230, 255, 255, 0.75)';
+
                 for (let r = 0; r < rows; r++) {
                     for (let c = 0; c < cols; c++) {
                         const bx = innerX + c * blockW;
                         const by = glassY + r * blockH;
                         const shadeIdx = Math.abs((state.seed + floorIndex * 13 + r * 7 + c * 3) % aquaShades.length);
 
-                        const col = p.color(aquaShades[shadeIdx]);
-                        col.setAlpha(185);
-                        p.fill(col);
-                        p.noStroke();
-                        p.rect(bx + 1, by + 1, blockW - 2, blockH - 2);
-
-                        p.stroke(230, 255, 255, 190);
-                        p.strokeWeight(1);
-                        p.line(bx + 2, by + 2, bx + blockW - 2.5, by + 2);
-                        p.line(bx + 2, by + 2, bx + 2, by + blockH - 2.5);
-
-                        p.stroke(20, 95, 105, 120);
-                        p.line(bx + 2, by + blockH - 1.5, bx + blockW - 1.5, by + blockH - 1.5);
-                        p.line(bx + blockW - 1.5, by + 2, bx + blockW - 1.5, by + blockH - 1.5);
+                        fillRect(bx + 1, by + 1, blockW - 2, blockH - 2, hexWithAlpha(aquaShades[shadeIdx], blockAlpha));
+                        drawLine(bx + 2, by + 2, bx + blockW - 2.5, by + 2, hiCol, 1);
+                        drawLine(bx + 2, by + 2, bx + 2, by + blockH - 2.5, hiCol, 1);
+                        drawLine(bx + 2, by + blockH - 1.5, bx + blockW - 1.5, by + blockH - 1.5, 'rgba(20, 95, 105, 0.47)', 1);
+                        drawLine(bx + blockW - 1.5, by + 2, bx + blockW - 1.5, by + blockH - 1.5, 'rgba(20, 95, 105, 0.47)', 1);
                     }
                 }
 
-                p.stroke(235, 245, 248, 210);
-                p.strokeWeight(1);
+                const mortarCol = isNight ? 'rgba(235, 245, 248, 0.71)' : 'rgba(235, 245, 248, 0.82)';
                 for (let c = 0; c <= cols; c++) {
                     const lx = innerX + c * blockW;
-                    p.line(lx, glassY, lx, glassY + glassH);
+                    drawLine(lx, glassY, lx, glassY + glassH, mortarCol, 1);
                 }
                 for (let r = 0; r <= rows; r++) {
                     const ly = glassY + r * blockH;
-                    p.line(innerX, ly, innerX + innerW, ly);
+                    drawLine(innerX, ly, innerX + innerW, ly, mortarCol, 1);
                 }
 
-                // Crisp inner frame edges along sides (and top when capped)
-                p.stroke(0, 120);
-                p.strokeWeight(1);
-                p.line(innerX, glassY, innerX, glassY + glassH);
-                p.line(innerX + innerW, glassY, innerX + innerW, glassY + glassH);
+                drawLine(innerX, glassY, innerX, glassY + glassH, 'rgba(0, 0, 0, 0.47)', 1);
+                drawLine(innerX + innerW, glassY, innerX + innerW, glassY + glassH, 'rgba(0, 0, 0, 0.47)', 1);
                 if (drawTopFrame) {
-                    p.line(innerX, glassY, innerX + innerW, glassY);
-                    p.stroke(0, 90);
-                    p.line(x, y, x + w, y);
+                    drawLine(innerX, glassY, innerX + innerW, glassY, 'rgba(0, 0, 0, 0.47)', 1);
+                    drawLine(x, y, x + w, y, 'rgba(0, 0, 0, 0.35)', 1);
                 }
             }
 
-            /**
-             * Draws a square modernist box window with cast shadow and crisp white frame.
-             */
-            function drawBoxWindow(wx, wy, size) {
+            function drawBoxWindow(wx, wy, size, isLit = false, variantKey = 0) {
                 const shadowOff = SHADOW_OFFSET_RATIO * UNIT_SIZE;
-
-                p.noStroke();
-                p.fill(0, 95);
-                p.rect(wx + size + shadowOff, wy + shadowOff, shadowOff, size);
-                p.rect(wx + shadowOff, wy + size + shadowOff, size + shadowOff, shadowOff);
-
-                p.fill(15);
-                p.rect(wx, wy, size, size);
-
-                p.stroke(255);
-                p.strokeWeight(3.5);
-                p.noFill();
-                p.rect(wx, wy, size, size);
+                fillRect(wx + size + shadowOff, wy + shadowOff, shadowOff, size, 'rgba(0, 0, 0, 0.37)');
+                fillRect(wx + shadowOff, wy + size + shadowOff, size + shadowOff, shadowOff, 'rgba(0, 0, 0, 0.37)');
+                fillRect(wx, wy, size, size, isLit ? getLitWindowColor(variantKey) : '#0f0f0f');
+                strokeRect(wx, wy, size, size, adjustForTime('#FFFFFF'), 3.5);
             }
 
             // =========================================================================
-            // GROUND FLOOR RENDERING (CLASSIC, STOREFRONTS, PILOTI, BRISE-SOLEIL)
+            // GROUND FLOOR & ROOF RENDERERS
             // =========================================================================
-
-            /**
-             * Draws the residential lobby entrance door centered inside `doorModuleIndex`.
-             */
             function drawEntranceDoor(panelStartX, panelWidthPx, wallY, wallH, wallHexColor) {
                 const doorWidthPx = state.doorWidthUnits * UNIT_SIZE;
                 const doorX = panelStartX + (panelWidthPx - doorWidthPx) / 2;
+                const isLitLobby = appState.timeOfDay === 'night' || appState.timeOfDay === 'sunset';
 
-                // Recessed dark lobby entrance
-                p.fill(12);
-                p.noStroke();
-                p.rect(doorX, wallY, doorWidthPx, wallH);
+                fillRect(doorX, wallY, doorWidthPx, wallH, isLitLobby ? '#FDE68A' : '#0c0c0c');
+                if (isLitLobby) {
+                    fillRect(doorX, wallY, doorWidthPx, wallH * 0.22, 'rgba(180, 83, 9, 0.29)');
+                }
 
-                // Subtle glazed door mullion & transom bar
-                p.stroke(70);
-                p.strokeWeight(1);
-                p.line(doorX + doorWidthPx / 2, wallY + wallH * 0.22, doorX + doorWidthPx / 2, wallY + wallH);
-                p.line(doorX, wallY + wallH * 0.22, doorX + doorWidthPx, wallY + wallH * 0.22);
+                const barCol = isLitLobby ? '#5a5a5a' : '#464646';
+                drawLine(doorX + doorWidthPx / 2, wallY + wallH * 0.22, doorX + doorWidthPx / 2, wallY + wallH, barCol, 1);
+                drawLine(doorX, wallY + wallH * 0.22, doorX + doorWidthPx, wallY + wallH * 0.22, barCol, 1);
 
-                // High-contrast entrance frame based on surrounding wall luminance
-                const bgCol = p.color(wallHexColor);
-                const isLightWall = p.red(bgCol) > 150 || p.green(bgCol) > 150 || p.blue(bgCol) > 150;
-                p.strokeWeight(3.5);
-                p.stroke(isLightWall ? 0 : 255);
-                p.noFill();
-                p.rect(doorX, wallY, doorWidthPx, wallH);
+                const frameCol = isLightHex(wallHexColor) ? adjustForTime('#000000') : adjustForTime('#FFFFFF');
+                strokeRect(doorX, wallY, doorWidthPx, wallH, frameCol, 3.5);
             }
 
             function drawGroundFloor(x, y, w, h) {
@@ -1054,181 +1711,112 @@
                     drawGroundBriseSoleil(x, wallY, w, wallH, panelWidthPx, groundBaseColor);
                 }
 
-                // Heavy concrete transfer slab separating ground floor from upper stories
-                p.noStroke();
-                p.fill(state.materials.skirting);
-                p.rect(x, y, w, slabH);
-                p.stroke(0, 120);
-                p.strokeWeight(1);
-                p.line(x, y + slabH, x + w, y + slabH);
+                fillRect(x, y, w, slabH, adjustForTime(state.materials.skirting));
+                drawLine(x, y + slabH, x + w, y + slabH, 'rgba(0, 0, 0, 0.47)', 1);
             }
 
             function drawGroundClassic(x, wallY, w, wallH, panelWidthPx, baseColor) {
-                p.fill(baseColor);
-                p.noStroke();
-                p.rect(x, wallY, w, wallH);
-
-                const doorPanelX = x + state.doorModuleIndex * panelWidthPx;
-                drawEntranceDoor(doorPanelX, panelWidthPx, wallY, wallH, baseColor);
+                fillRect(x, wallY, w, wallH, adjustForTime(baseColor));
+                drawEntranceDoor(x + state.doorModuleIndex * panelWidthPx, panelWidthPx, wallY, wallH, baseColor);
 
                 if (state.hasGroundWindows) {
                     const windowSize = WINDOW_SIZE_RATIO * UNIT_SIZE;
                     const windowY = wallY + (wallH - windowSize) / 2;
-
                     for (let i = 0; i < NUM_PANELS; i++) {
                         if (i === state.doorModuleIndex) continue;
-                        const panelX = x + i * panelWidthPx;
-                        const windowX = panelX + (panelWidthPx - windowSize) / 2;
-                        drawBoxWindow(windowX, windowY, windowSize);
+                        const windowX = x + i * panelWidthPx + (panelWidthPx - windowSize) / 2;
+                        drawBoxWindow(windowX, windowY, windowSize, isWindowLit(0, i, 5), i);
                     }
                 }
             }
 
-            /**
-             * Street-level Hillbrow storefronts with signage fascia, wide display glazing,
-             * kickplates, optional striped awnings, and a distinct residential lobby bay.
-             */
             function drawGroundStorefronts(x, wallY, w, wallH, panelWidthPx, baseColor) {
-                // Backing wall / piers between shopfronts
-                p.fill(baseColor);
-                p.noStroke();
-                p.rect(x, wallY, w, wallH);
+                fillRect(x, wallY, w, wallH, adjustForTime(baseColor));
 
                 const pierW = 0.22 * UNIT_SIZE;
                 const fasciaH = wallH * 0.22;
                 const kickplateH = wallH * 0.16;
                 const glassY = wallY + fasciaH;
                 const glassH = wallH - fasciaH - kickplateH;
+                const isEvening = appState.timeOfDay !== 'day';
 
                 for (let i = 0; i < NUM_PANELS; i++) {
                     const px = x + i * panelWidthPx;
-
                     if (i === state.doorModuleIndex) {
-                        // Residential entrance bay with slim concrete canopy
                         drawEntranceDoor(px, panelWidthPx, wallY + wallH * 0.08, wallH * 0.92, baseColor);
-                        p.noStroke();
-                        p.fill('#CBD5E1');
-                        p.rect(px + pierW, wallY + wallH * 0.04, panelWidthPx - pierW * 2, wallH * 0.06);
+                        fillRect(px + pierW, wallY + wallH * 0.04, panelWidthPx - pierW * 2, wallH * 0.06, adjustForTime('#CBD5E1'));
                         continue;
                     }
 
                     const innerX = px + pierW;
                     const innerW = panelWidthPx - pierW * 2;
+                    const shopOpen = isEvening && isWindowLit(0, i, 7);
 
-                    // 1. Signage fascia band
-                    p.noStroke();
-                    p.fill('#1E293B');
-                    p.rect(innerX, wallY + 2, innerW, fasciaH - 2);
-
-                    // Minimalist modernist signage graphic bars (deterministic per bay)
+                    fillRect(innerX, wallY + 2, innerW, fasciaH - 2, '#1E293B');
                     const barW = innerW * (0.45 + ((state.seed + i * 17) % 30) / 100);
-                    p.fill('#E2E8F0');
-                    p.rect(innerX + (innerW - barW) / 2, wallY + fasciaH * 0.4, barW, 3);
+                    fillRect(innerX + (innerW - barW) / 2, wallY + fasciaH * 0.4, barW, 3, shopOpen ? '#FEF08A' : '#E2E8F0');
 
-                    // 2. Plate-glass shop display window
-                    p.fill('#0F172A');
-                    p.rect(innerX, glassY, innerW, glassH);
+                    if (shopOpen) {
+                        fillRect(innerX, glassY, innerW, glassH, '#FDE68A');
+                        fillRect(innerX, glassY, innerW, glassH * 0.3, 'rgba(217, 119, 6, 0.25)');
+                    } else {
+                        fillRect(innerX, glassY, innerW, glassH, '#0F172A');
+                        fillRect(innerX + 2, glassY + glassH * 0.35, innerW - 4, glassH * 0.65, 'rgba(56, 189, 248, 0.09)');
+                    }
 
-                    // Faint interior display glow + diagonal glass reflection
-                    p.fill(56, 189, 248, 22);
-                    p.rect(innerX + 2, glassY + glassH * 0.35, innerW - 4, glassH * 0.65);
+                    const sheenCol = shopOpen ? 'rgba(226, 232, 240, 0.35)' : 'rgba(226, 232, 240, 0.18)';
+                    drawLine(innerX + innerW * 0.15, glassY + glassH - 3, innerX + innerW * 0.45, glassY + 3, sheenCol, 2);
+                    drawLine(innerX + innerW * 0.32, glassY + glassH - 3, innerX + innerW * 0.62, glassY + 3, sheenCol, 2);
 
-                    p.stroke(226, 232, 240, 45);
-                    p.strokeWeight(2);
-                    p.line(innerX + innerW * 0.15, glassY + glassH - 3, innerX + innerW * 0.45, glassY + 3);
-                    p.line(innerX + innerW * 0.32, glassY + glassH - 3, innerX + innerW * 0.62, glassY + 3);
+                    const frameCol = adjustForTime('#94A3B8');
+                    strokeRect(innerX, glassY, innerW, glassH, frameCol, 1.5);
+                    drawLine(innerX + innerW * 0.5, glassY, innerX + innerW * 0.5, glassY + glassH, frameCol, 1.5);
 
-                    // Slim aluminum shopfront mullions
-                    p.stroke('#94A3B8');
-                    p.strokeWeight(1.5);
-                    p.noFill();
-                    p.rect(innerX, glassY, innerW, glassH);
-                    p.line(innerX + innerW * 0.5, glassY, innerX + innerW * 0.5, glassY + glassH);
-
-                    // 3. Optional striped mid-century shop awning casting shadow on glass
                     if (state.ground.hasAwning) {
                         const awningH = glassH * 0.28;
-                        p.noStroke();
-                        p.fill(0, 90);
-                        p.rect(innerX, glassY + awningH, innerW, 5); // Cast shadow
-
+                        fillRect(innerX, glassY + awningH, innerW, 5, 'rgba(0, 0, 0, 0.35)');
                         const stripes = 6;
                         const stripeW = innerW / stripes;
                         for (let s = 0; s < stripes; s++) {
-                            p.fill(s % 2 === 0 ? state.ground.awningColor : '#F1F5F9');
-                            p.rect(innerX + s * stripeW, glassY, stripeW + 0.5, awningH);
+                            fillRect(innerX + s * stripeW, glassY, stripeW + 0.5, awningH, adjustForTime(s % 2 === 0 ? state.ground.awningColor : '#F1F5F9'));
                         }
-                        p.stroke(0, 90);
-                        p.strokeWeight(1);
-                        p.line(innerX, glassY + awningH, innerX + innerW, glassY + awningH);
+                        drawLine(innerX, glassY + awningH, innerX + innerW, glassY + awningH, 'rgba(0, 0, 0, 0.35)', 1);
                     }
 
-                    // 4. Low stallriser / kickplate at pavement level
-                    p.noStroke();
-                    p.fill(state.ground.isBrick ? state.materials.brick : '#334155');
-                    p.rect(innerX, wallY + wallH - kickplateH, innerW, kickplateH);
-                    p.stroke(0, 100);
-                    p.strokeWeight(1);
-                    p.line(innerX, wallY + wallH - kickplateH, innerX + innerW, wallY + wallH - kickplateH);
+                    fillRect(innerX, wallY + wallH - kickplateH, innerW, kickplateH, adjustForTime(state.ground.isBrick ? state.materials.brick : '#334155'));
+                    drawLine(innerX, wallY + wallH - kickplateH, innerX + innerW, wallY + wallH - kickplateH, 'rgba(0, 0, 0, 0.39)', 1);
                 }
             }
 
-            /**
-             * Recessed shadowed colonnade supported on crisp modernist concrete piloti,
-             * with a set-back lobby core (often facebrick) at the entrance bay.
-             */
             function drawGroundPiloti(x, wallY, w, wallH, panelWidthPx, baseColor) {
-                // 1. Deep shadowed undercroft / recessed colonnade void
-                p.noStroke();
-                p.fill('#0F172A');
-                p.rect(x, wallY, w, wallH);
+                const isEvening = appState.timeOfDay !== 'day';
 
-                // Recessed back wall in deep shadow (gives depth behind the columns)
-                p.fill('#1E293B');
-                p.rect(x, wallY + wallH * 0.24, w, wallH * 0.76);
+                fillRect(x, wallY, w, wallH, '#0F172A');
+                fillRect(x, wallY + wallH * 0.24, w, wallH * 0.76, '#1E293B');
 
-                // Subtle shadowed glazing bands along the recessed back wall
                 for (let i = 0; i < NUM_PANELS; i++) {
                     if (i === state.doorModuleIndex) continue;
                     const bx = x + i * panelWidthPx + panelWidthPx * 0.16;
                     const bw = panelWidthPx * 0.68;
-                    p.fill('#0B1120');
-                    p.rect(bx, wallY + wallH * 0.34, bw, wallH * 0.46);
-                    p.stroke(71, 85, 105, 110);
-                    p.strokeWeight(1);
-                    p.noFill();
-                    p.rect(bx, wallY + wallH * 0.34, bw, wallH * 0.46);
+                    const litBack = isEvening && isWindowLit(0, i, 8);
+                    fillRect(bx, wallY + wallH * 0.34, bw, wallH * 0.46, litBack ? '#FDE68A' : '#0B1120');
+                    strokeRect(bx, wallY + wallH * 0.34, bw, wallH * 0.46, 'rgba(71, 85, 105, 0.43)', 1);
                 }
 
-                // 2. Recessed foyer vestibule at the entrance bay (clad in brick if ground.isBrick)
                 const lobbyX = x + state.doorModuleIndex * panelWidthPx + panelWidthPx * 0.1;
                 const lobbyW = panelWidthPx * 0.8;
                 const lobbyY = wallY + wallH * 0.14;
                 const lobbyH = wallH * 0.86;
-                p.noStroke();
-                p.fill(state.ground.isBrick ? state.materials.brick : baseColor);
-                p.rect(lobbyX, lobbyY, lobbyW, lobbyH);
+                fillRect(lobbyX, lobbyY, lobbyW, lobbyH, adjustForTime(state.ground.isBrick ? state.materials.brick : baseColor));
+                fillRect(lobbyX, lobbyY, lobbyW, wallH * 0.1, 'rgba(0, 0, 0, 0.37)');
 
-                // Cast ceiling shadow across the top of the recessed lobby
-                p.fill(0, 95);
-                p.rect(lobbyX, lobbyY, lobbyW, wallH * 0.1);
-
-                // Recessed entrance door inside the lobby core
                 const doorW = Math.min(state.doorWidthUnits * UNIT_SIZE, lobbyW * 0.7);
                 const doorX = lobbyX + (lobbyW - doorW) / 2;
-                p.fill(10);
-                p.rect(doorX, lobbyY + wallH * 0.12, doorW, lobbyH - wallH * 0.12);
-                p.stroke(235);
-                p.strokeWeight(2.5);
-                p.noFill();
-                p.rect(doorX, lobbyY + wallH * 0.12, doorW, lobbyH - wallH * 0.12);
+                fillRect(doorX, lobbyY + wallH * 0.12, doorW, lobbyH - wallH * 0.12, isEvening ? '#FDE68A' : '#0a0a0a');
+                strokeRect(doorX, lobbyY + wallH * 0.12, doorW, lobbyH - wallH * 0.12, adjustForTime('#EBEBEB'), 2.5);
 
-                // 3. Heavy top soffit shadow beneath the transfer slab
-                p.noStroke();
-                p.fill(0, 120);
-                p.rect(x, wallY, w, wallH * 0.14);
+                fillRect(x, wallY, w, wallH * 0.14, 'rgba(0, 0, 0, 0.47)');
 
-                // 4. Crisp structural concrete piloti columns on the module grid lines
                 const colW = 0.42 * UNIT_SIZE;
                 for (let i = 0; i <= NUM_PANELS; i++) {
                     let cx;
@@ -1236,39 +1824,16 @@
                     else if (i === NUM_PANELS) cx = x + w - colW - 3;
                     else cx = x + i * panelWidthPx - colW / 2;
 
-                    // Cast shadow to the right of each column
-                    p.noStroke();
-                    p.fill(0, 105);
-                    p.rect(cx + colW, wallY, colW * 0.45, wallH);
-
-                    // Main concrete piloti shaft
-                    p.fill('#E2E8F0');
-                    p.rect(cx, wallY, colW, wallH);
-
-                    // Subtle shading on right edge to suggest cylindrical/chamfered concrete form
-                    p.fill('#94A3B8');
-                    p.rect(cx + colW * 0.68, wallY, colW * 0.32, wallH);
-
-                    // Crisp left highlight
-                    p.fill('#F8FAFC');
-                    p.rect(cx, wallY, colW * 0.18, wallH);
-
-                    // Column outline
-                    p.stroke(0, 110);
-                    p.strokeWeight(1);
-                    p.noFill();
-                    p.rect(cx, wallY, colW, wallH);
+                    fillRect(cx + colW, wallY, colW * 0.45, wallH, 'rgba(0, 0, 0, 0.41)');
+                    fillRect(cx, wallY, colW, wallH, adjustForTime('#E2E8F0'));
+                    fillRect(cx + colW * 0.68, wallY, colW * 0.32, wallH, adjustForTime('#94A3B8'));
+                    fillRect(cx, wallY, colW * 0.18, wallH, adjustForTime('#F8FAFC'));
+                    strokeRect(cx, wallY, colW, wallH, 'rgba(0, 0, 0, 0.43)', 1);
                 }
             }
 
-            /**
-             * Ground-floor mezzanine / lobby off-white concrete brise-soleil screens
-             * resting on a solid podium plinth, flanking the residential entrance bay.
-             */
             function drawGroundBriseSoleil(x, wallY, w, wallH, panelWidthPx, baseColor) {
-                p.fill(baseColor);
-                p.noStroke();
-                p.rect(x, wallY, w, wallH);
+                fillRect(x, wallY, w, wallH, adjustForTime(baseColor));
 
                 const plinthH = wallH * 0.22;
                 const screenH = wallH - plinthH;
@@ -1279,13 +1844,8 @@
                     if (i === state.doorModuleIndex) {
                         drawEntranceDoor(px, panelWidthPx, wallY, wallH, baseColor);
                     } else {
-                        // Egg-crate concrete sun-breaker screen above the low podium plinth
-                        drawBriseSoleil(px + marginX, wallY, panelWidthPx - marginX * 2, screenH, 4, 3);
-
-                        // Subtle cast shadow beneath the brise-soleil onto the plinth
-                        p.noStroke();
-                        p.fill(0, 70);
-                        p.rect(px + marginX, wallY + screenH, panelWidthPx - marginX * 2, 4);
+                        drawBriseSoleil(px + marginX, wallY, panelWidthPx - marginX * 2, screenH, 4, 3, 0, i);
+                        fillRect(px + marginX, wallY + screenH, panelWidthPx - marginX * 2, 4, 'rgba(0, 0, 0, 0.27)');
                     }
                 }
             }
@@ -1294,18 +1854,14 @@
                 const balustradeH = BALUSTRADE_HEIGHT_RATIO * UNIT_SIZE;
                 const panelW = PANEL_WIDTH_UNITS * UNIT_SIZE;
 
-                // 1. Draw Penthouse Block FIRST so it sits cleanly behind the balustrade
                 if (state.roof.hasBlock) {
                     const blockH = UPPER_FLOOR_HEIGHT_UNITS * UNIT_SIZE;
                     const blockW = state.roof.blockWidthModules * PANEL_WIDTH_UNITS * UNIT_SIZE;
                     const bX = state.roof.blockX;
                     const bY = y - balustradeH - blockH;
 
-                    if (state.roof.blockMaterial === 'brick') {
-                        drawBrownWall(bX, bY, blockW, blockH);
-                    } else {
-                        drawConcreteWall(bX, bY, blockW, blockH);
-                    }
+                    if (state.roof.blockMaterial === 'brick') drawBrownWall(bX, bY, blockW, blockH);
+                    else drawConcreteWall(bX, bY, blockW, blockH);
 
                     const windowSize = WINDOW_SIZE_RATIO * UNIT_SIZE;
                     const numWindows = Math.max(1, state.roof.blockWidthModules * 2);
@@ -1314,43 +1870,31 @@
                     const winY = bY + (blockH - windowSize) / 2;
 
                     for (let i = 0; i < numWindows; i++) {
-                        const winX = bX + i * windowSpacing + offset;
-                        drawBoxWindow(winX, winY, windowSize);
+                        drawBoxWindow(bX + i * windowSpacing + offset, winY, windowSize, isWindowLit(state.numFloors + 1, i, 9), i + 20);
                     }
-
-                    p.stroke(0);
-                    p.strokeWeight(1);
-                    p.noFill();
-                    p.rect(bX, bY, blockW, blockH);
+                    strokeRect(bX, bY, blockW, blockH, '#000000', 1);
                 }
 
-                // 2. Draw Roof Balustrade SECOND
-                p.fill(state.materials.balustradeColor);
-                p.noStroke();
-                p.rect(0, y - balustradeH, w, balustradeH);
+                fillRect(0, y - balustradeH, w, balustradeH, adjustForTime(state.materials.balustradeColor));
 
                 if (state.materials.balustradeType === 'white') {
-                    p.stroke(0);
-                    p.strokeWeight(1);
+                    const lineCol = appState.timeOfDay === 'night' ? 'rgba(0, 0, 0, 0.55)' : '#000000';
                     const lineSpacing = 0.1 * UNIT_SIZE;
                     for (let lineY = y - balustradeH + lineSpacing; lineY < y; lineY += lineSpacing) {
-                        p.line(0, lineY, w, lineY);
+                        drawLine(0, lineY, w, lineY, lineCol, 1);
                     }
                 }
 
-                // White top handrail
-                p.stroke(255);
-                p.strokeWeight(0.1 * UNIT_SIZE);
-                p.line(0, y - balustradeH, w, y - balustradeH);
+                drawLine(0, y - balustradeH, w, y - balustradeH, adjustForTime('#FFFFFF'), 0.1 * UNIT_SIZE);
 
-                // 3. Extend brise-soleil, concrete staircase core, and glazed stairwell to top of parapet
+                // Parapet extensions for brise-soleil, concrete staircase core, and glazed stairwell
                 if (state.ribbonWindow.mode !== 'top-floor') {
                     for (let j = 0; j < state.pattern.length; j++) {
                         const x = j * panelW;
                         const type = state.pattern[j].type;
 
                         if (type === 'brise-soleil') {
-                            drawBriseSoleil(x, y - balustradeH, panelW, balustradeH, 4, 1);
+                            drawBriseSoleil(x, y - balustradeH, panelW, balustradeH, 4, 1, -1, j);
                         } else if (type === 'stairwell') {
                             drawStairwell(x, y - balustradeH, panelW, balustradeH, state.numFloors, {
                                 rows: 2,
@@ -1359,142 +1903,293 @@
                             });
                         } else if (type === 'concrete' && j === state.doorModuleIndex) {
                             drawConcreteWall(x, y - balustradeH, panelW, balustradeH);
-                            p.stroke(0, 140);
-                            p.strokeWeight(1);
-                            p.noFill();
-                            p.rect(x, y - balustradeH, panelW, balustradeH);
+                            strokeRect(x, y - balustradeH, panelW, balustradeH, 'rgba(0, 0, 0, 0.55)', 1);
                         }
                     }
                 }
             }
 
             // =========================================================================
-            // HELPERS, ARCHITECTURAL BRIEF & EXPORT
+            // HELPERS, ARCHITECTURAL BRIEF, UI & EXPORT
             // =========================================================================
-
             function getPanelColor(type) {
                 if (type === 'brown') return state.materials.brick;
-                if (type === 'concrete') return state.materials.concrete;
                 if (type === 'window') {
                     return state.materials.identity === 'concrete-led'
                         ? state.materials.concrete
                         : state.materials.brick;
                 }
-                if (type === 'balcony') return state.materials.balustradeColor;
+                if (type === 'concrete' || type === 'ribbon') return state.materials.concrete;
                 if (type === 'brise-soleil') return '#EDF2F7';
                 if (type === 'stairwell') return '#5BC0BE';
-                if (type === 'ribbon') return state.materials.concrete;
-                if (type === 'ground') {
-                    return state.ground.isBrick ? state.materials.brick : state.materials.ground;
-                }
+                if (type === 'balcony') return state.materials.balustradeColor;
+                if (type === 'ground') return state.materials.ground;
                 return '#000000';
             }
 
             function getDoorPositionString() {
-                const labels = ['far-left', 'mid-left', 'center', 'mid-right', 'far-right'];
-                return labels[state.doorModuleIndex] || 'center';
+                if (state.doorModuleIndex === 0) return 'far left';
+                if (state.doorModuleIndex === 1) return 'left-of-center';
+                if (state.doorModuleIndex === 2) return 'center';
+                if (state.doorModuleIndex === 3) return 'right-of-center';
+                return 'far right';
             }
 
             function generateDescription() {
+                if (appState.mode === 'streetscape') return generateStreetscapeDescription();
+
+                state = appState.singleBuilding;
                 const moduleLabel = (t) => {
-                    if (t === 'window') {
-                        return state.materials.identity === 'concrete-led'
-                            ? 'a concrete box-window bay'
-                            : 'a facebrick box-window bay';
-                    }
-                    if (t === 'brown') return 'a blank facebrick wall';
-                    if (t === 'concrete') return 'a hatched concrete wall';
-                    if (t === 'balcony') return 'a recessed balcony';
-                    if (t === 'brise-soleil') return 'an off-white brise-soleil screen';
-                    if (t === 'stairwell') return 'an aqua glass-block stairwell';
-                    if (t === 'ribbon') return 'a narrow-wing ribbon window';
+                    if (t === 'window') return state.materials.identity === 'concrete-led' ? 'concrete box window' : 'facebrick box window';
+                    if (t === 'brown') return 'blank facebrick wall';
+                    if (t === 'concrete') return 'hatched concrete panel';
+                    if (t === 'balcony') return 'recessed balcony';
+                    if (t === 'brise-soleil') return 'off-white brise-soleil';
+                    if (t === 'stairwell') return 'aqua glass-block stairwell';
+                    if (t === 'ribbon') return 'narrow-wing ribbon window';
                     return t;
+                };
+
+                const groundLabelMap = {
+                    classic: state.hasGroundWindows ? 'a classic podium wall with flanking square windows' : 'a solid, unadorned classic podium wall',
+                    storefronts: state.ground.hasAwning ? 'street-level storefronts with striped mid-century awnings' : 'street-level plate-glass storefronts with signage fascia',
+                    piloti: 'a recessed piloti colonnade supporting the transfer slab',
+                    'brise-soleil': 'off-white concrete brise-soleil screens over a low plinth'
                 };
 
                 const patDesc = state.pattern.map((m) => moduleLabel(m.type)).join(', ');
                 const isSym = state.pattern.every((m, i) => m.type === state.pattern[NUM_PANELS - 1 - i].type);
                 const brickName = COLOR_NAMES[state.materials.brick] || 'facebrick';
                 const concreteName = COLOR_NAMES[state.materials.concrete] || 'concrete';
-                const groundName = state.ground.isBrick
-                    ? `${brickName} facebrick`
-                    : (COLOR_NAMES[state.materials.ground] || 'plaster');
 
-                const groundDescMap = {
-                    classic: `a ${groundName} podium wall${state.hasGroundWindows ? ' with square ground-level windows' : ''}`,
-                    storefronts: `street-level storefronts framed by ${groundName} piers${state.ground.hasAwning ? ' and striped awnings' : ''}`,
-                    piloti: `a shadowed concrete piloti colonnade with a recessed ${groundName} lobby core`,
-                    'brise-soleil': `ground-floor concrete brise-soleil screens over a ${groundName} podium`
-                };
+                let ribbonNote = '';
+                if (state.ribbonWindow.mode === 'top-floor') {
+                    ribbonNote = ' The top story breaks the rhythm with a full-width horizontal <strong>ribbon window</strong>.';
+                } else if (state.ribbonWindow.mode === 'stairwell-wing') {
+                    ribbonNote = ' Continuous <strong>ribbon windows</strong> stack along the narrower wing beside the stairwell.';
+                }
 
-                const anchorMap = {
-                    'upper-walls': 'the upper-floor cladding',
-                    'ground-base': 'the ground-floor base/lobby',
-                    balustrades: 'the roof and balcony balustrades',
-                    penthouse: 'the rooftop penthouse block'
-                };
+                const roofNote = state.roof.hasBlock
+                    ? `A <strong>${state.roof.blockWidthModules}-module ${state.roof.blockMaterial} penthouse</strong> rises behind the <strong>${state.materials.balustradeType} balustrade</strong>.`
+                    : `Topped by a clean <strong>${state.materials.balustradeType} balustrade</strong> with a white handrail.`;
 
-                let html = `
-                    <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
-                        <h2 class="text-lg font-bold text-white">Architectural Brief</h2>
-                        <span class="text-xs font-mono text-indigo-300 bg-slate-900 px-2.5 py-1 rounded-md border border-slate-700">Seed #${state.seed}</span>
+                return `
+                    <div class="brief-header">
+                        <h2 class="brief-title">Architectural Brief</h2>
+                        <span class="seed-pill">Seed #${state.seed}</span>
                     </div>
-                    <div class="space-y-4 text-sm text-slate-300 leading-relaxed">
-                        <section>
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-1">Overview &amp; Palette</h3>
-                            <p>A <strong class="text-white">${state.numFloors}-story</strong> ${state.materials.identity} Hillbrow apartment block combining <strong class="text-white">${brickName} facebrick</strong> and <strong class="text-white">${concreteName} concrete</strong>. Vernacular facebrick is anchored in ${anchorMap[state.materials.brickAnchor] || 'the elevation'}.</p>
-                        </section>
-                        <section>
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-1">Ground Floor</h3>
-                            <p>Features ${groundDescMap[state.ground.type]} with a residential lobby entrance positioned at the <strong class="text-white">${getDoorPositionString()}</strong> bay.</p>
-                        </section>
-                        <section>
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-1">Upper Elevation</h3>
-                            <p>The <strong class="text-white">${isSym ? 'symmetrical' : 'asymmetrical'}</strong> 5-bay rhythm reads left-to-right as: ${patDesc}.${state.ribbonWindow.mode === 'top-floor' ? ' Crowned by a continuous <strong class="text-white">full-width top-floor ribbon window</strong>.' : ''}</p>
-                        </section>
-                        <section>
-                            <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-400 mb-1">Roofline</h3>
-                            <p>Topped by a <strong class="text-white">${state.materials.balustradeType} parapet balustrade</strong>${state.roof.hasBlock ? ` with a <strong class="text-white">${state.roof.blockWidthModules}-bay ${state.roof.blockMaterial} penthouse</strong> rising behind it` : ' and a clean flat skyline'}.</p>
-                        </section>
+                    <div class="brief-sections">
+                        <div>
+                            <h3 class="brief-section-title">Overview</h3>
+                            <p>A <strong>${state.numFloors}-story</strong> Hillbrow modernist block with a <strong>${state.materials.identity}</strong> cladding scheme (${brickName} facebrick &amp; ${concreteName} concrete).</p>
+                        </div>
+                        <div>
+                            <h3 class="brief-section-title">Ground Floor</h3>
+                            <p>Features ${groundLabelMap[state.ground.type]}${state.ground.isBrick ? ' anchored in facebrick' : ''}, with the residential entrance positioned at the <strong>${getDoorPositionString()}</strong> bay.</p>
+                        </div>
+                        <div>
+                            <h3 class="brief-section-title">Upper Elevation</h3>
+                            <p>Repeating 5-bay rhythm (${isSym ? 'symmetrical' : 'asymmetrical'}): ${patDesc}.${ribbonNote}</p>
+                        </div>
+                        <div>
+                            <h3 class="brief-section-title">Roofline</h3>
+                            <p>${roofNote}</p>
+                        </div>
                     </div>
                 `;
-                return html;
             }
 
-            function renderDescription() {
-                if (!ui.descriptionContainer) return;
+            function generateStreetscapeDescription() {
+                const labels = ['Block A · West', 'Block A · East', 'Block B · West', 'Block B · East'];
+                const groundLabelMap = {
+                    classic: 'Classic podium',
+                    storefronts: 'Storefronts',
+                    piloti: 'Piloti colonnade',
+                    'brise-soleil': 'Brise-soleil base'
+                };
+
+                const cards = appState.streetBuildings.map((b, idx) => {
+                    const features = [];
+                    if (b.stairwell.enabled) features.push('Aqua stairwell');
+                    if (b.pattern.some((m) => m.type === 'brise-soleil')) features.push('Brise-soleil');
+                    if (b.ribbonWindow.mode === 'top-floor') features.push('Top ribbon');
+                    if (b.ribbonWindow.mode === 'stairwell-wing') features.push('Wing ribbon');
+                    if (b.roof.hasBlock) features.push(`${b.roof.blockWidthModules}-bay penthouse`);
+                    if (features.length === 0) features.push('Classic bays');
+
+                    return `
+                        <div class="street-card">
+                            <div>
+                                <div class="street-card-top">
+                                    <span class="street-card-label">${labels[idx]}</span>
+                                    <span class="street-card-seed">#${b.seed}</span>
+                                </div>
+                                <p class="street-card-heading">${b.numFloors} Floors · ${b.materials.identity}</p>
+                                <p class="street-card-sub">${groundLabelMap[b.ground.type]}${b.ground.isBrick ? ' (facebrick)' : ''}</p>
+                            </div>
+                            <p class="street-card-footer">${features.join(' · ')}</p>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="brief-header">
+                        <h2 class="brief-title">Hillbrow Streetscape Brief</h2>
+                        <span style="font-size: 0.75rem; color: #94a3b8;">2 City Blocks · 4 Independent Seeds · Heights 4–${appState.maxFloors} Floors</span>
+                    </div>
+                    <div class="street-grid">${cards}</div>
+                `;
+            }
+
+            function syncCanvasAndRedraw() {
+                const maxH = appState.mode === 'streetscape'
+                    ? Math.max(appState.maxFloors, ...appState.streetBuildings.map((b) => b.numFloors))
+                    : (appState.singleBuilding ? appState.singleBuilding.numFloors : appState.maxFloors);
+
+                resizeCanvas(computeCanvasWidth(), computeCanvasHeight(maxH));
+                redraw();
+
                 ui.descriptionContainer.innerHTML = generateDescription();
                 ui.descriptionContainer.classList.remove('hidden');
             }
 
+            function updateFloorCount(newMaxFloors) {
+                appState.maxFloors = newMaxFloors;
+                if (appState.singleBuilding) appState.singleBuilding.numFloors = newMaxFloors;
+                appState.streetBuildings.forEach((b) => {
+                    b.numFloors = Math.round(4 + b.heightRatio * (newMaxFloors - 4));
+                });
+                syncCanvasAndRedraw();
+            }
+
+            function setViewMode(mode) {
+                if (appState.mode === mode) return;
+                appState.mode = mode;
+
+                const isStreet = mode === 'streetscape';
+                ui.modeSingleBtn.classList.toggle('active-indigo', !isStreet);
+                ui.modeStreetBtn.classList.toggle('active-indigo', isStreet);
+
+                ui.floorsLabel.textContent = isStreet ? 'Max Floors (4–Max)' : 'Number of Floors';
+                ui.generateButton.textContent = isStreet ? 'Generate Streetscape' : 'Generate Facade';
+
+                ui.mainContainer.classList.toggle('is-streetscape', isStreet);
+                ui.workspaceLayout.classList.toggle('single-layout', !isStreet);
+                ui.descriptionContainer.classList.toggle('is-streetscape', isStreet);
+
+                if (isStreet && appState.streetBuildings.length !== 4) {
+                    generateStreetscapeBuildings();
+                } else if (!isStreet && !appState.singleBuilding) {
+                    appState.singleBuilding = generateBuilding(appState.maxFloors);
+                }
+
+                syncCanvasAndRedraw();
+            }
+
+            function setTimeOfDay(time) {
+                if (appState.timeOfDay === time) return;
+                appState.timeOfDay = time;
+
+                const activeClassMap = { day: 'active-sky', sunset: 'active-amber', night: 'active-indigo' };
+                ui.timeButtons.forEach((btn) => {
+                    btn.classList.remove('active-sky', 'active-amber', 'active-indigo');
+                    if (btn.dataset.time === time) {
+                        btn.classList.add(activeClassMap[time]);
+                    }
+                });
+
+                redraw();
+            }
+
             function generateAndDraw() {
-                randomizeState();
-                p.redraw();
-                renderDescription();
+                appState.maxFloors = parseInt(ui.floorsSlider.value, 10);
+                if (appState.mode === 'streetscape') {
+                    generateStreetscapeBuildings();
+                } else {
+                    appState.singleBuilding = generateBuilding(appState.maxFloors);
+                }
+                syncCanvasAndRedraw();
             }
 
             function exportFacadePNG() {
-                p.canvas.toBlob((blob) => {
+                canvas.toBlob((blob) => {
                     if (!blob) return;
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `hillbrow-facade-${state.seed}.png`;
+                    const filename = appState.mode === 'streetscape'
+                        ? `hillbrow-streetscape-${appState.timeOfDay}.png`
+                        : `hillbrow-facade-${appState.singleBuilding.seed}-${appState.timeOfDay}.png`;
+                    a.download = filename;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
 
-                    if (ui.statusMessage) {
-                        ui.statusMessage.textContent = `Exported hillbrow-facade-${state.seed}.png`;
-                        setTimeout(() => {
-                            ui.statusMessage.textContent = '';
-                        }, 2500);
-                    }
+                    ui.statusMessage.textContent = `Exported ${filename}`;
+                    setTimeout(() => {
+                        ui.statusMessage.textContent = '';
+                    }, 2500);
                 });
             }
-        }
 
-        window.onload = () => new p5(sketch);
+            function init() {
+                try {
+                    canvas = document.getElementById('facadeCanvas');
+                    ctx = canvas.getContext('2d');
+                    concreteHatchPattern = createConcreteHatchPattern();
+
+                    ui.mainContainer = document.getElementById('mainContainer');
+                    ui.workspaceLayout = document.getElementById('workspaceLayout');
+                    ui.modeSingleBtn = document.getElementById('modeSingleBtn');
+                    ui.modeStreetBtn = document.getElementById('modeStreetBtn');
+                    ui.timeButtons = document.querySelectorAll('.time-btn');
+                    ui.floorsLabel = document.getElementById('floorsLabel');
+                    ui.floorsSlider = document.getElementById('floorsSlider');
+                    ui.floorValueSpan = document.getElementById('floorValue');
+                    ui.generateButton = document.getElementById('generateButton');
+                    ui.exportButton = document.getElementById('exportButton');
+                    ui.helpButton = document.getElementById('helpButton');
+                    ui.closeModal = document.getElementById('closeModal');
+                    ui.closeModalX = document.getElementById('closeModalX');
+                    ui.modalBackdrop = document.getElementById('modalBackdrop');
+                    ui.descriptionContainer = document.getElementById('description-container');
+                    ui.helpModal = document.getElementById('helpModal');
+                    ui.statusMessage = document.getElementById('statusMessage');
+
+                    ui.generateButton.addEventListener('click', generateAndDraw);
+                    ui.modeSingleBtn.addEventListener('click', () => setViewMode('single'));
+                    ui.modeStreetBtn.addEventListener('click', () => setViewMode('streetscape'));
+                    ui.timeButtons.forEach((btn) => {
+                        btn.addEventListener('click', () => setTimeOfDay(btn.dataset.time));
+                    });
+
+                    ui.floorsSlider.addEventListener('input', () => {
+                        const nextFloors = parseInt(ui.floorsSlider.value, 10);
+                        ui.floorValueSpan.textContent = nextFloors;
+                        updateFloorCount(nextFloors);
+                    });
+
+                    ui.exportButton.addEventListener('click', exportFacadePNG);
+
+                    const openModal = () => ui.helpModal.classList.remove('hidden');
+                    const closeModal = () => ui.helpModal.classList.add('hidden');
+                    ui.helpButton.addEventListener('click', openModal);
+                    ui.closeModal.addEventListener('click', closeModal);
+                    ui.closeModalX.addEventListener('click', closeModal);
+                    ui.modalBackdrop.addEventListener('click', closeModal);
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && !ui.helpModal.classList.contains('hidden')) closeModal();
+                    });
+
+                    generateAndDraw();
+                } catch (err) {
+                    console.error('Hillbrow Facade Generator initialization failed:', err);
+                }
+            }
+
+            window.addEventListener('DOMContentLoaded', init);
+        })();
     </script>
 </body>
 </html>
